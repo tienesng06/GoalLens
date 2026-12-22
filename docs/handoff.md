@@ -18,13 +18,9 @@ Current state of the project for a new session. Rules for this file are in
 
 ## In progress
 
-M4, in the 12 steps of [plans/m4.md](plans/m4.md) section 5. Done: 1 (plan saved), 2 (`transform` and `marts` are
-separate builds), 3 (`features.shot_model_input`), 4 (`ml` tables;
-the marts read the active model), 5 to 8 (package `goallens.ml` and its commands, tried on made-up
-data only).
-
-The test partition is opened once, in step 10: nobody runs `goallens model evaluate` on real data
-before that.
+M4, in the 12 steps of [plans/m4.md](plans/m4.md) section 5. Done: 1 to 11. `logreg-7a06c100e7bb` is
+active; its test set was opened once ([reports/evaluation.md](../reports/evaluation.md)) and must not
+be opened again. Left: 12 (sabotage checks, `/simplify`, acceptance, module document, README, CI).
 
 ## Known limits and open questions
 

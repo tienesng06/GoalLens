@@ -2,7 +2,7 @@
 
 import streamlit as st
 
-from components.common import loaded_seasons, read, show_table, xg_label
+from components.common import loaded_seasons, read, show_table, xg_label, xg_note
 from goallens.db import repository
 
 st.title("GoalLens")
@@ -12,8 +12,24 @@ source = read(repository.xg_source)
 st.info(
     f"Nguồn xG đang dùng: **{xg_label(source)}**. xG là xác suất thành bàn do mô hình ước lượng "
     "cho từng cú sút, không phải số đo."
-    + (" GoalLens chưa có mô hình riêng." if source == "statsbomb" else "")
+    + (" GoalLens chưa kích hoạt mô hình nào của mình." if source == "statsbomb" else "")
 )
+models = read(repository.models)
+active = models[models["is_active"]]
+if not active.empty:
+    model = active.iloc[0]
+    results = model["metrics"]["test"]["metrics"]
+    st.markdown(f"**Mô hình đang active: `{model['model_version']}`**, đo trên tập test:")
+    boxes = st.container(horizontal=True, gap="large")
+    for key, name in (("log_loss", "Log loss"), ("brier", "Brier"), ("roc_auc", "ROC-AUC")):
+        boxes.metric(name, f"{results['model'][key]:.3f}", width="content")
+    st.caption(
+        "Để so sánh: log loss của baseline là "
+        f"{results['baseline']['log_loss']:.3f}, của StatsBomb là "
+        f"{results['statsbomb']['log_loss']:.3f} (thấp hơn là tốt hơn). Chi tiết ở trang "
+        "Model Evaluation."
+    )
+xg_note(source)
 
 matches, goals = seasons["matches_loaded"].sum(), seasons["goals"].sum()
 columns = st.columns(5)

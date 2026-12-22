@@ -2,7 +2,14 @@
 
 import streamlit as st
 
-from components.common import loaded_seasons, pick_season, read, show_table, xg_label
+from components.common import (
+    BENCHMARK_XG,
+    loaded_seasons,
+    pick_season,
+    read,
+    show_table,
+    xg_label,
+)
 from components.pitch import show_shot_map, show_shot_table
 from goallens.db import repository
 
@@ -43,7 +50,7 @@ columns = {
     "npxg": "npxG",
 }
 if source != "statsbomb":
-    columns["statsbomb_xg"] = "xG (StatsBomb)"
+    columns["statsbomb_xg"] = BENCHMARK_XG
 show_table(summary, columns)
 st.caption(
     "Bảng tính cho cả trận, không theo bộ lọc. npxG là xG không tính penalty. Phản lưới "

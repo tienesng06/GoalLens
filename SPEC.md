@@ -800,7 +800,8 @@ Every page shows the StatsBomb attribution.
    xG, league averages. From M5: side-by-side comparison of leagues. Incomplete competitions are
    listed as unavailable, with the reason.
 6. **Model Evaluation** — baseline vs model vs StatsBomb benchmark, reliability diagram, ROC curve,
-   error analysis, training scope, split cutoffs, model version.
+   error analysis, training scope, split cutoffs, model version, use of the test set, and what the
+   penalty rate does to goals − xG. Test metrics come from the registry only, never from the marts.
 7. **Data Quality** — latest run status, row counts, rejected records by reason, dbt test results,
    schema-drift warnings. This page exposes the engineering work.
 8. **Shot xG Calculator (optional)** — inputs limited to the active model's features; uses the shared
@@ -811,10 +812,14 @@ chance, and does not by itself prove quality or luck.
 
 UX requirements: handle database and model errors; useful empty-state messages; explicit units and
 definitions; cache reads keyed by the latest `meta.dq_results.id`, the latest load run and the state of the model
-registry, so caches
-refresh after every load, build, training, evaluation and activation. Every page warns when the latest
-build of either step (core, marts) failed, saying which tables were replaced and which kept, when the
-marts are older than core, and when a successful load is newer than the latest build.
+registry, so caches refresh after every load, build, training, evaluation and activation. Every page
+warns when the latest build of either step (core, marts) failed, saying which tables were replaced
+and which kept, when the marts are older than core, when a successful load is newer than the latest
+build, and when the active model is not the one the marts use.
+
+The xG in use is named by one function from `xg_source`. While it comes from a GoalLens model, every
+page that compares goals with xG or ranks by it says that the model has seen about 70% of its training
+season, so a total close to the goals scored proves nothing.
 
 ---
 

@@ -2,7 +2,7 @@
 
 import streamlit as st
 
-from components.common import loaded_seasons, pick_season, read, show_table, xg_label
+from components.common import loaded_seasons, pick_season, read, show_table, xg_label, xg_note
 from components.pitch import show_shot_map, show_shot_table
 from goallens.db import repository
 
@@ -38,6 +38,7 @@ else:
     bottom[2].metric("Bàn − xG", f"{player.goals_minus_xg:+.2f}")
     bottom[3].metric("Bàn − xG, không penalty", f"{player.np_goals_minus_npxg:+.2f}")
     st.caption("Bàn − xG trong một mùa phần lớn là may rủi, không chứng minh khả năng dứt điểm.")
+    xg_note(source)
 
     season_rows = players[players["player_id"] == player.player_id]
     if player.teams_in_season > 1:

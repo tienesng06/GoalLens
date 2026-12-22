@@ -16,7 +16,10 @@ LOGO = Path(__file__).parents[1] / "assets" / "statsbomb_logo.png"
 SOURCE_URL = "https://github.com/statsbomb/open-data"
 
 # Chart colours, for the light theme set in .streamlit/config.toml.
-BLUE, INK, GREY, GRID = "#257de0", "#191919", "#666666", "#c2c2c2"
+BLUE, ORANGE, INK, GREY, GRID = "#257de0", "#c2570c", "#191919", "#666666", "#c2c2c2"
+
+# StatsBomb's xG where it stands next to the model's. The xG in use is named by xg_label.
+BENCHMARK_XG = "xG (StatsBomb)"
 
 # The commands that bring the marts up to date after a load.
 BUILD = "make transform score marts"
@@ -103,6 +106,17 @@ def _warnings() -> None:
     freshness = read(repository.freshness)
     if not freshness.empty and freshness["not_built"].item():
         st.warning(f"Có lần load mới hơn build gần nhất. Chạy `{BUILD}` để cập nhật số liệu.")
+    try:
+        source = read(repository.xg_source)
+    except ProgrammingError:
+        return  # no marts yet: the page says so, and Data Quality still shows why
+    models = read(repository.models)
+    active = next(iter(models.loc[models["is_active"], "model_version"]), "statsbomb")
+    if source not in (None, active):
+        st.warning(
+            f"Mô hình đang active là `{active}`, nhưng số liệu vẫn dùng `{source}`. "
+            "Chạy `make score marts`."
+        )
 
 
 def page_frame(run: Callable[[], None]) -> None:
@@ -130,6 +144,17 @@ def xg_label(source: str | None) -> str:
     if source in (None, "statsbomb"):
         return "xG (StatsBomb, tạm thời)"
     return f"xG (mô hình {source})"
+
+
+def xg_note(source: str | None) -> None:
+    """The limit of our own model's xG, for every page that compares goals with xG."""
+    if source not in (None, "statsbomb"):
+        st.caption(
+            "xG ở đây do mô hình GoalLens ước lượng. Mô hình đã học từ khoảng 70% số trận của mùa "
+            "huấn luyện, và các trận đó cũng nằm trong số liệu này, nên tổng xG gần tổng bàn thắng "
+            "không chứng minh mô hình tốt. Chất lượng đo trên các trận nó chưa thấy: xem trang "
+            "Model Evaluation."
+        )
 
 
 def pick_season(seasons: pd.DataFrame) -> pd.Series:

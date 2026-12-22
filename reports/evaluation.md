@@ -116,38 +116,38 @@ Numeric features are standardised; categories are one-hot encoded.
 
 | Term | Coefficient |
 |---|---|
-| `intercept` | -2.3259 |
-| `first_time` | +0.0498 |
-| `shot_angle` | +0.4226 |
-| `technique_Lob` | +0.9650 |
-| `body_part_foot` | +0.2933 |
-| `body_part_head` | -0.6208 |
-| `under_pressure` | -0.2080 |
-| `body_part_other` | +0.3276 |
+| `assist_type_cross` | -0.2857 |
+| `assist_type_cut_back` | -0.6679 |
 | `assist_type_none` | +0.1450 |
 | `assist_type_pass` | +0.0167 |
-| `distance_to_goal` | -0.9469 |
-| `technique_Normal` | +0.0178 |
-| `technique_Volley` | -0.4678 |
-| `assist_type_cross` | -0.2857 |
-| `play_pattern_Other` | -0.2239 |
-| `technique_Backheel` | -0.1257 |
-| `shot_type_free_kick` | +0.4627 |
-| `shot_type_open_play` | -0.4627 |
-| `assist_type_cut_back` | -0.6679 |
 | `assist_type_set_piece` | -0.0738 |
-| `technique_Half Volley` | -0.4959 |
-| `technique_Diving Header` | +1.3378 |
-| `technique_Overhead Kick` | -1.2312 |
 | `assist_type_through_ball` | +0.8657 |
+| `body_part_foot` | +0.2933 |
+| `body_part_head` | -0.6208 |
+| `body_part_other` | +0.3276 |
+| `distance_to_goal` | -0.9469 |
+| `first_time` | +0.0498 |
+| `intercept` | -2.3259 |
 | `play_pattern_From Corner` | -0.5966 |
-| `play_pattern_From Keeper` | -0.1257 |
 | `play_pattern_From Counter` | +0.4008 |
-| `play_pattern_Regular Play` | +0.0118 |
-| `play_pattern_From Kick Off` | +0.5681 |
-| `play_pattern_From Throw In` | +0.0732 |
 | `play_pattern_From Free Kick` | -0.1757 |
 | `play_pattern_From Goal Kick` | +0.0680 |
+| `play_pattern_From Keeper` | -0.1257 |
+| `play_pattern_From Kick Off` | +0.5681 |
+| `play_pattern_From Throw In` | +0.0732 |
+| `play_pattern_Other` | -0.2239 |
+| `play_pattern_Regular Play` | +0.0118 |
+| `shot_angle` | +0.4226 |
+| `shot_type_free_kick` | +0.4627 |
+| `shot_type_open_play` | -0.4627 |
+| `technique_Backheel` | -0.1257 |
+| `technique_Diving Header` | +1.3378 |
+| `technique_Half Volley` | -0.4959 |
+| `technique_Lob` | +0.9650 |
+| `technique_Normal` | +0.0178 |
+| `technique_Overhead Kick` | -1.2312 |
+| `technique_Volley` | -0.4678 |
+| `under_pressure` | -0.2080 |
 
 ## Shots the model does not score
 

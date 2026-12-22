@@ -4,7 +4,9 @@ import numpy as np
 
 from goallens.ml.metrics import RESAMPLES, ROC_GRID, SMALL_GROUP
 
+# In the order of the tables: an entry read back from jsonb has its keys in another order.
 NAMES = {"baseline": "Baseline", "model": "Logistic Regression", "statsbomb": "StatsBomb xG"}
+LOSSES = {"log_loss": "Log loss", "brier": "Brier"}
 
 
 def _table(header: list[str], rows: list[list]) -> list[str]:
@@ -15,6 +17,10 @@ def _table(header: list[str], rows: list[list]) -> list[str]:
         *(line(" | ".join(str(cell) for cell in row)) for row in rows),
         "",
     ]
+
+
+def _ordered(by_name: dict) -> list[tuple]:
+    return [(name, by_name[name]) for name in NAMES]
 
 
 def _range(low: float, high: float, digits: int = 4) -> str:
@@ -99,7 +105,7 @@ def evaluation_report(entry: dict) -> str:
                     f"{m['roc_auc']:.3f}",
                     f"{m['mean_xg']:.4f}",
                 ]
-                for name, m in test["metrics"].items()
+                for name, m in _ordered(test["metrics"])
             ],
         ),
         "Model minus the other, on the same resamples (negative: the model is better):",
@@ -109,13 +115,14 @@ def evaluation_report(entry: dict) -> str:
             [
                 [
                     NAMES[other],
-                    {"log_loss": "Log loss", "brier": "Brier"}[loss],
+                    LOSSES[loss],
                     f"{d['difference']:+.4f}",
                     _range(*d["interval"]),
                     verdict(d),
                 ]
                 for other, by_loss in test["model_minus"].items()
-                for loss, d in by_loss.items()
+                for loss in LOSSES
+                for d in [by_loss[loss]]
             ],
         ),
         "Training and validation log loss: "
@@ -134,7 +141,7 @@ def evaluation_report(entry: dict) -> str:
         "![Reliability diagram and ROC curve](figures/model_evaluation.png)",
         "",
     ]
-    for name, bins in test["reliability"].items():
+    for name, bins in _ordered(test["reliability"]):
         lines += [
             f"### {NAMES[name]}",
             "",
@@ -164,7 +171,7 @@ def evaluation_report(entry: dict) -> str:
                     NAMES[name],
                     *(f"{y:.3f}" for y in _at(ROC_GRID, points)),
                 ]
-                for name, points in test["roc"].items()
+                for name, points in _ordered(test["roc"])
             ],
         ),
         "## Error analysis",
@@ -203,7 +210,7 @@ def evaluation_report(entry: dict) -> str:
         "",
         *_table(
             ["Term", "Coefficient"],
-            [[f"`{k}`", f"{v:+.4f}"] for k, v in metrics["coefficients"].items()],
+            [[f"`{k}`", f"{v:+.4f}"] for k, v in sorted(metrics["coefficients"].items())],
         ),
         "## Shots the model does not score",
         "",

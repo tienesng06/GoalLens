@@ -144,6 +144,32 @@ def xg_source(engine: Engine) -> str | None:
         return conn.scalar(text(sql))
 
 
+# Models
+
+
+def models(engine: Engine) -> pd.DataFrame:
+    """Every registered model, the active one first, then the newest."""
+    return _read(
+        engine,
+        """
+        SELECT model_version, is_active, trained_at, feature_list, training_scope, metrics
+        FROM ml.model_registry ORDER BY is_active DESC, trained_at DESC
+        """,
+    )
+
+
+def penalties(engine: Engine) -> pd.DataFrame:
+    """One row: penalties in the marts, their goals and the xG they were given."""
+    return _read(
+        engine,
+        """
+        SELECT count(*) AS shots, count(*) FILTER (WHERE is_goal) AS goals,
+            coalesce(sum(xg), 0)::float8 AS xg
+        FROM marts.mart_match_shots WHERE is_penalty
+        """,
+    )
+
+
 # Shots. Every shot list has the same columns, which the shot map and shot table expect.
 
 _SHOTS = """

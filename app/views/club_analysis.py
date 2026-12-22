@@ -12,6 +12,7 @@ from components.common import (
     show_table,
     show_unavailable,
     xg_label,
+    xg_note,
 )
 from components.pitch import SITUATION_NOTE, show_shot_map
 from goallens.db import repository
@@ -69,6 +70,7 @@ st.caption(
     "lượng cơ hội. Phòng ngự dương: thủng lưới nhiều hơn chất lượng cơ hội của đối thủ. Trong một "
     "mùa, chênh lệch này gồm cả dứt điểm, thủ môn và may rủi, không tự chứng minh điều gì."
 )
+xg_note(source)
 
 st.subheader("Xu hướng: hiệu số xG trung bình 5 trận")
 trend = read(repository.club_trend, *keys, team_id)

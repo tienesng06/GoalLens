@@ -16,6 +16,7 @@ from goallens.ml import ModelError, evaluate, registry, shot_features
 from goallens.ml.dataset import development_shots, find_split, held_out_shots
 from goallens.ml.evaluate import run_evaluate
 from goallens.ml.experiment import run_experiment
+from goallens.ml.report import evaluation_report
 from goallens.ml.score import run_score
 from goallens.ml.train import run_train
 from goallens.transform import TransformError, run_marts, run_transform
@@ -237,6 +238,10 @@ def test_evaluation_is_stored_and_reported(evaluated, reports):
     for part in ("## Reliability", "## ROC", "## Error analysis", "cccccccccccc", "Baseline"):
         assert part in written
     assert written.count("\n| 19 |") + written.count("\n| 20 |") >= 10  # bins of ~192 / 10 shots
+
+
+def test_the_report_can_be_written_again_from_the_registry(evaluated, reports):
+    assert evaluation_report(evaluated) == (reports / "evaluation.md").read_text()
 
 
 def test_the_test_matches_are_not_opened_for_a_second_version(evaluated, league, engine, reports):

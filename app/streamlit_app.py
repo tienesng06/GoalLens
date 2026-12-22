@@ -16,6 +16,7 @@ page = st.navigation(
         st.Page("views/player_analysis.py", title="Player Analysis"),
         st.Page("views/club_analysis.py", title="Club Analysis"),
         st.Page("views/league_analysis.py", title="League Analysis"),
+        st.Page("views/model_evaluation.py", title="Model Evaluation"),
         st.Page("views/data_quality.py", title="Data Quality"),
     ]
 )

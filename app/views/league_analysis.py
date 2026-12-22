@@ -13,6 +13,7 @@ from components.common import (
     show_table,
     show_unavailable,
     xg_label,
+    xg_note,
 )
 from goallens.db import repository
 
@@ -25,7 +26,8 @@ if seasons.empty:
 
 season = pick_season(seasons)
 table = read(repository.league_table, int(season.competition_id), int(season.season_id))
-xg = xg_label(read(repository.xg_source))
+source = read(repository.xg_source)
+xg = xg_label(source)
 
 top = st.container(horizontal=True, gap="large")
 top.metric("Bàn mỗi trận", f"{season.goals_per_match:.2f}", width="content")
@@ -80,6 +82,7 @@ st.caption(
     f"Nguồn: {xg}. Hạng xG: thứ hạng theo hiệu số xG. "
     "Chênh hạng dương: đội đứng cao hơn hạng xG. Bằng điểm thì xét hiệu số, rồi số bàn thắng."
 )
+xg_note(source)
 
 names = [
     alt.Tooltip("team_name:N", title="Câu lạc bộ"),

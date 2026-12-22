@@ -10,7 +10,7 @@ import altair as alt
 import pandas as pd
 import streamlit as st
 
-from components.common import BLUE, GREY, GRID, show_table, xg_label
+from components.common import BENCHMARK_XG, BLUE, GREY, GRID, show_table, xg_label
 
 UNIT = 5.5  # largest number of pixels per pitch unit
 LEGENDS = 185  # pixels of height for the two legends and the padding
@@ -143,6 +143,6 @@ def show_shot_table(shots: pd.DataFrame, source: str | None) -> None:
         "shot_type": "Loại cú sút",
     }
     if source != "statsbomb":
-        columns["statsbomb_xg"] = "xG (StatsBomb)"
+        columns["statsbomb_xg"] = BENCHMARK_XG
     show_table(table, columns | {"has_valid_location": "Tọa độ hợp lệ"})
     st.caption(SITUATION_NOTE)
