@@ -1,0 +1,183 @@
+version: 2
+
+models:
+  - name: int_match_periods
+    description: >
+      Length and start of periods 1-4 of each match, in seconds since kick-off. A period lasts
+      until the latest "Half End" timestamp of the two teams. The shootout is not included.
+    data_tests:
+      - unique:
+          column_name: "(match_id || ':' || period)"
+    columns:
+      - name: duration_seconds
+        data_tests: [not_null]
+      - name: start_seconds
+        description: Sum of the earlier periods' lengths.
+        data_tests: [not_null]
+
+  - name: int_pitch_changes
+    description: >
+      Every time a player came on (Starting XI at 0, substitution replacement, Player On) or
+      went off (substituted, Player Off, Red Card or Second Yellow while on the pitch), in
+      seconds since kick-off. Event times past a period's end are clamped to it. At equal times
+      "off" sorts before "on". Positions and the minute field are not used (see
+      docs/modules/02_staging_core.md).
+    data_tests:
+      - unique:
+          column_name: "(match_id || ':' || player_id || ':' || seq)"
+    columns:
+      - name: player_id
+        data_tests: [not_null]
+      - name: change
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['on', 'off']
+
+  - name: dim_competition_season
+    description: >
+      One row per competition × season in competitions.json, with the number of matches loaded
+      and coverage_class (SPEC §3.5).
+    data_tests:
+      - unique:
+          column_name: "(competition_id || ':' || season_id)"
+    columns:
+      - name: competition_id
+        data_tests: [not_null]
+      - name: season_id
+        data_tests: [not_null]
+      - name: matches_loaded
+        data_tests: [not_null]
+      - name: expected_matches
+        description: From the expected_season_matches seed; NULL when the season has no row.
+      - name: coverage_class
+        description: >
+          full: has a seed row, at least 95% of expected matches, every expected team present
+          with at least 90% of its 2 × (teams − 1) matches. single_club: not full, one club in
+          every match, at least 10 matches. sparse: some matches loaded. not_loaded: none.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['full', 'single_club', 'sparse', 'not_loaded']
+
+  - name: dim_match
+    description: One row per loaded match.
+    columns:
+      - name: match_id
+        data_tests: [unique, not_null]
+      - name: duration_seconds
+        description: Playing time of periods 1-4, added time included.
+        data_tests: [not_null]
+
+  - name: dim_team
+    description: One row per team in the loaded matches.
+    columns:
+      - name: team_id
+        data_tests: [unique, not_null]
+
+  - name: dim_player
+    description: >
+      One row per player in the loaded lineups. Name, nickname and country take the most
+      frequent value across matches, then the latest match's, then the alphabetically first.
+      No team column: a player can play for several teams.
+    columns:
+      - name: player_id
+        data_tests: [unique, not_null]
+      - name: player_name
+        data_tests: [not_null]
+
+  - name: fact_player_appearances
+    description: >
+      One row per player named in a team's lineup for a match, unused substitutes included.
+    data_tests:
+      - unique:
+          column_name: "(match_id || ':' || player_id)"
+    columns:
+      - name: match_id
+        data_tests: [not_null]
+      - name: team_id
+        data_tests: [not_null]
+      - name: player_id
+        data_tests: [not_null]
+      - name: is_starter
+        description: In the team's "Starting XI" event (lineups miss some starters).
+        data_tests: [not_null]
+      - name: appeared
+        description: Came on the pitch at least once.
+        data_tests: [not_null]
+      - name: sent_off
+        description: >
+          Shown a Red Card or Second Yellow in the match, including when not on the pitch.
+        data_tests: [not_null]
+      - name: minutes_played
+        description: >
+          Actual minutes on the pitch, added time included, periods 1-4 only. Playing a whole
+          match gives dim_match.duration_seconds / 60 (96.4 on average in PL 2015/16), not 90, so
+          per-90 values are about 7% lower than on sites that count 90 minutes per match.
+        data_tests: [not_null]
+
+  - name: fact_events
+    description: One row per event, shootout included.
+    columns:
+      - name: event_id
+        data_tests: [unique, not_null]
+      - name: has_valid_location
+        description: >
+          Location present and within 0 ≤ x ≤ 120, 0 ≤ y ≤ 80. A missing location is normal for
+          many event types.
+        data_tests: [not_null]
+      - name: under_pressure
+        data_tests: [not_null]
+
+  - name: fact_shots
+    description: >
+      One row per in-game shot (periods 1-4). Post-shot columns are tagged post_shot and must
+      never become model features (SPEC §4.4).
+    columns:
+      - name: shot_id
+        data_tests: [unique, not_null]
+      - name: has_valid_location
+        description: >
+          Location within 0 ≤ x ≤ 120, 0 ≤ y ≤ 80. False rows are kept and listed in
+          flagged_events; M4 drops them from training.
+        data_tests: [not_null]
+      - name: is_penalty
+        data_tests: [not_null]
+      - name: is_goal
+        description: Target. True iff outcome_name = 'Goal'.
+        meta: {post_shot: true}
+        data_tests: [not_null]
+      - name: outcome_name
+        meta: {post_shot: true}
+      - name: end_x
+        meta: {post_shot: true}
+      - name: end_y
+        meta: {post_shot: true}
+      - name: end_z
+        meta: {post_shot: true}
+      - name: statsbomb_xg
+        description: StatsBomb's own model output. For benchmarking only.
+        meta: {post_shot: true}
+      - name: deflected
+        meta: {post_shot: true}
+      - name: saved_off_target
+        meta: {post_shot: true}
+      - name: saved_to_post
+        meta: {post_shot: true}
+
+  - name: fact_own_goals
+    description: One row per own goal ("Own Goal For" event).
+    columns:
+      - name: event_id
+        data_tests: [unique, not_null]
+      - name: benefiting_team_id
+        data_tests: [not_null]
+
+  - name: flagged_events
+    description: >
+      Events kept in core but excluded by a content rule, one row per event × reason
+      (location_out_of_range, penalty_shootout).
+    data_tests:
+      - unique:
+          column_name: "(event_id || ':' || reason_code)"

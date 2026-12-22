@@ -3,7 +3,7 @@
 Current state of the project for a new session. Rules for this file are in
 [CLAUDE.md](../CLAUDE.md#handoff-file).
 
-**Last updated:** 2026-12-22, M2 staging models committed; core models next
+**Last updated:** 2026-12-22, M2 core models committed; dbt tests next
 
 ## Milestones
 
@@ -29,7 +29,9 @@ The approved plan, with its decisions, expected numbers and verification steps, 
   `set -a; . ./.env; set +a; cd dbt/goallens && uv run dbt build --profiles-dir .`
 - [x] Staging models (6 views). Proof: `dbt build --select staging` on the real DB, 52 pass;
   13,678 lineup rows; shot types 9,415 / 401 / 91 / 1
-- [ ] Core models, `minutes_played`, `coverage_class`
+- [x] Core models, `minutes_played`, `coverage_class`. Proof: full `dbt build` on the real DB,
+  111 pass in 16 s; row counts match the plan's expected numbers. Deviation: a 7th staging
+  model `stg_starting_xi` flattens the `Starting XI` lineup, which `stg_events` does not carry
 - [ ] dbt tests, including score reconciliation per match and team
 - [ ] `meta.dq_results` and `goallens transform`
 - [ ] Fixtures for the data traps, and pytest on the `_test` database
