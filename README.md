@@ -3,10 +3,12 @@
 A football data platform on PostgreSQL. It ingests StatsBomb open event data, models it into a
 tested warehouse, and uses that warehouse for an expected goals (xG) model and a dashboard.
 
-**Status:** Milestone 2 of 6. Premier League 2015/16 is loaded and modelled with dbt into tested
-staging and core layers (380 matches, 1.31 M events, 9,908 shots, minutes played per player);
-marts and the first dashboard are next. See [SPEC.md](SPEC.md) for the
-full design and roadmap.
+**Status:** Milestone 3 of 6. Premier League 2015/16 (380 matches, 1.31 M events, 9,908 shots) is
+loaded, modelled with dbt into tested staging, core and mart layers, and shown in a six-page
+dashboard. The computed league table matches the official one. The xG shown is StatsBomb's own;
+GoalLens' model is next. See [SPEC.md](SPEC.md) for the full design and roadmap.
+
+![League Analysis page: league table next to the ranking by xG difference](docs/modules/img/m3_league_analysis.png)
 
 ## Setup
 
@@ -38,7 +40,7 @@ the list of known JSON key paths used for schema-drift detection. Each load is r
 ## Build and test the warehouse
 
 ```bash
-make transform  # dbt build of staging and core with all tests (~20 s); results in meta.dq_results
+make transform  # dbt build of all layers with all tests (~20 s); results in meta.dq_results
 make dbt-docs   # generate the dbt docs and serve the lineage on http://localhost:8080
 ```
 
@@ -46,6 +48,18 @@ make dbt-docs   # generate the dbt docs and serve the lineage on http://localhos
 it. To run dbt by hand:
 `cd dbt/goallens && uv run --env-file ../../.env dbt build --profiles-dir .`. `make test` also runs the dbt build, on
 synthetic fixtures in the throwaway `<db>_test` database.
+
+After pulling a change that adds a migration, run `make migrate` before `make transform`.
+
+## Dashboard
+
+```bash
+make app        # http://localhost:8501, reachable from this machine only
+```
+
+Pages: Overview, Match Explorer, Player Analysis, Club Analysis, League Analysis and Data Quality.
+The interface is in Vietnamese. It reads the marts, refreshes after every load or transform, and
+warns when the latest build failed or is older than the latest load.
 
 ## Documentation
 

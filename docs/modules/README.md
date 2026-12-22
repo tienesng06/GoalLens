@@ -9,6 +9,7 @@ và có test.
 | [00_foundation.md](00_foundation.md) | Môi trường, PostgreSQL, cấu hình, migration, test, CI | Xong |
 | [01_extract_raw.md](01_extract_raw.md) | Tải dữ liệu theo commit, nạp raw theo trận, sổ sách run, drift | Xong |
 | [02_staging_core.md](02_staging_core.md) | dbt staging và core, số phút thi đấu, gắn cờ dữ liệu, `dq_results` | Xong |
+| [03_marts_dashboard.md](03_marts_dashboard.md) | Marts, đối chiếu bảng chính thức, dashboard 6 trang | Xong |
 
 ## Cấu trúc chung của mỗi file
 

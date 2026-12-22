@@ -827,7 +827,8 @@ goallens/
 │   └── goallens_train.py
 ├── app/
 │   ├── streamlit_app.py
-│   ├── components/pitch.py
+│   ├── components/{common,pitch}.py
+│   ├── assets/                     # StatsBomb logo, supplied by the owner (§3.2)
 │   └── pages/
 ├── scripts/fetch_official_table.py # run by hand: official league table → dbt seed
 ├── data/landing/                   # git-ignored

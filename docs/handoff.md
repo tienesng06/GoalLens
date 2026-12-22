@@ -3,7 +3,7 @@
 Current state of the project for a new session. Rules for this file are in
 [CLAUDE.md](../CLAUDE.md#handoff-file).
 
-**Last updated:** 2026-12-22, M2 reviewed at `f6a199b`; M3 plan approved
+**Last updated:** 2026-12-22, M3 done, waiting for review
 
 ## Milestones
 
@@ -12,14 +12,12 @@ Current state of the project for a new session. Rules for this file are in
 | M0 Foundation | Done | [00_foundation.md](modules/00_foundation.md), commit `46b0cc8` |
 | M1 Extract and raw layer | Done, reviewed | [01_extract_raw.md](modules/01_extract_raw.md), commit `6eb1b03`: 49 tests; 380 matches, 1,313,773 events, 9,908 shots; 988 shot goals + 38 own goals = 1,026 |
 | M2 Staging and core | Done, reviewed | [02_staging_core.md](modules/02_staging_core.md), plan [plans/m2.md](plans/m2.md). `make lint test`: 72 tests. `make transform` on PL 2015/16: 145 pass, 1 warn (the off-pitch corner goal); 760/760 scores reconcile; PL `full` |
-| M3 Marts and dashboard v1 | In progress | Plan: [plans/m3.md](plans/m3.md) |
+| M3 Marts and dashboard v1 | Done, not reviewed | [03_marts_dashboard.md](modules/03_marts_dashboard.md), plan [plans/m3.md](plans/m3.md). `make lint test`: 126 tests. `make transform` on PL 2015/16: 213 pass, 1 warn (the same off-pitch goal); 20/20 clubs match the official table |
 | M4 to M6 | Not started | SPEC §15 |
 
 ## In progress
 
-M3, in the order of [plans/m3.md](plans/m3.md) section 10. Done: steps 1-6 (review items, the 8
-marts, the repository; `make lint test` and `make transform` pass, the PL 2015/16 table matches the official one).
-Next: step 7 (dashboard frame, then the pages).
+Nothing. M4 needs a go-ahead.
 
 ## Known limits and open questions
 
@@ -37,6 +35,11 @@ Next: step 7 (dashboard frame, then the pages).
 - `mart_league_table` ranks by points, goal difference, goals scored: the Premier League rule. Check
   each league's own rule in M5 before comparing with its official table (La Liga and Serie A may use
   head-to-head).
+- The dashboard warns that a transform is due after every successful load that is newer than the
+  build, even one that loaded nothing new.
+- The scatter labels on League Analysis can overlap where clubs are close (Crystal Palace and
+  Watford); the table below the charts has the values.
+- No loaded season is `single_club` or `sparse`: those paths are tested on synthetic data only.
 - One pipeline run across all Airflow tasks: to be decided in M5.
 
 ## Check the state
@@ -44,5 +47,6 @@ Next: step 7 (dashboard frame, then the pages).
 ```bash
 make up migrate test
 make transform
+make app
 git log --oneline -10
 ```
