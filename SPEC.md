@@ -181,7 +181,14 @@ expected number of matches (kept in a dbt seed):
 |---|---|---|---|
 | `full` | At least 95% of expected matches, and every team at least 90% | Yes | All clubs |
 | `single_club` | Not `full`; one club appears in every match, with at least 10 matches | No | That club only |
-| `sparse` | Anything else | No | No; match and player shot maps only |
+| `sparse` | At least one match loaded, and neither of the above | No | No; match and player shot maps only |
+| `not_loaded` | No match loaded | No | No |
+
+`full` also requires a row in the seed `expected_season_matches` (teams, expected matches) and
+every expected team to be present. `single_club` needs no seed row. Two `warn` tests watch the
+seed: a loaded season that has no seed row and no club in every match
+(`assert_seasons_have_seed`), and a seeded season with fewer matches than expected
+(`assert_matches_not_below_expected`).
 
 - Near-complete seasons show the number of missing matches. Their computed table can differ from
   the official one.
@@ -202,8 +209,10 @@ These rules are derived from inspecting the source and must be documented in
 - Pitch is 120 × 80 units. Origin is the top-left corner from the attacking team's perspective.
 - StatsBomb normalises every event so that the acting team attacks towards `x = 120`.
 - Goal centre is `(120, 40)`; posts at `(120, 36)` and `(120, 44)`.
-- Valid shot locations: `0 ≤ x ≤ 120`, `0 ≤ y ≤ 80`. Out-of-range rows are quarantined with a
-  reason code.
+- Valid locations: `0 ≤ x ≤ 120`, `0 ≤ y ≤ 80`. Out-of-range rows are kept in `fact_events` and
+  `fact_shots` with `has_valid_location = false`, and listed with a reason code in
+  `core.flagged_events`. M4 drops them from the training set. Measured traps are in
+  `docs/source_semantics.md`.
 
 ### 4.2 Optional boolean flags
 
@@ -300,6 +309,10 @@ tool creates or alters objects in the other's schemas.
 Consequence: dbt rebuilds tables, so a database-level foreign key from `ml.shot_predictions` to
 `core.fact_shots` would break on every rebuild. That relationship is enforced by a dbt
 `relationships` test instead, and documented as such.
+
+The staging views read `raw` tables, so PostgreSQL refuses a migration that alters or drops a raw
+column a view uses. Drop the dbt views first (or let the migration drop them and rerun
+`goallens transform` after it), then migrate.
 
 ### 5.4 Architecture decisions
 
@@ -414,8 +427,11 @@ schema YAML, which are the source of truth.
   `source_file_id`, `record_key`, `reason_code`, `details` (JSONB), `created_at`.
 - **`schema_drift`** — `id`, `run_id`, `entity`, `key_path`, `change` (`new`/`missing`),
   `source_file_id`.
-- **`dq_results`** — `id`, `run_id`, `test_name`, `model`, `status`, `failures`, `executed_at`
-  (populated from dbt `run_results.json`). Created in M2, with the dbt build that fills it.
+- **`dq_results`** — `id`, `run_id`, `invocation_id`, `unique_id`, `resource_type`
+  (`test`/`model`/`seed`/`invocation`), `node_name`, `model` (for a test: the model it tests),
+  `status`, `failures`, `message`, `executed_at`. Written by `goallens transform` from dbt's
+  `run_results.json` and `manifest.json`, also when the build fails; one `invocation` error row
+  when dbt wrote no results. `run_id` is the latest load run, i.e. the raw data the build read.
 
 `pipeline_runs` rows are written by `goallens load`; extract writes none (whether one Airflow run
 should span extract and load is decided in M5).
@@ -439,8 +455,9 @@ its run through `raw.matches.run_id`. `competitions.json` is loaded whole (all r
 One model per source entity. Responsibilities: cast types, flatten JSON, rename consistently, map
 absent flags to `false` — no joins, no business rules.
 
-`stg_competitions`, `stg_matches`, `stg_lineup_players`, `stg_player_positions`, `stg_events`
-(common event columns), `stg_shots`, `stg_passes`, `stg_own_goals`.
+`stg_competitions`, `stg_matches`, `stg_lineup_players`, `stg_events` (common event columns),
+`stg_starting_xi` (players of the `Starting XI` events), `stg_shots`, `stg_own_goals`.
+`stg_player_positions` and `stg_passes` are added when a model needs them (not in M2).
 
 Materialisation: views by default. `stg_events` and `stg_shots` are tables if measured query time
 requires it.
@@ -453,13 +470,25 @@ requires it.
 | `dim_match` | match | `match_id`, `competition_id`, `season_id`, `match_date`, `kick_off`, `match_week`, `home_team_id`, `away_team_id`, `home_score`, `away_score`, `data_version`, `last_updated` |
 | `dim_team` | team | `team_id`, `team_name`, `team_gender` |
 | `dim_player` | player | `player_id`, `player_name`, `player_nickname`, `country` |
-| `fact_player_appearances` | player × match | `match_id`, `team_id`, `player_id`, `jersey_number`, `is_starter`, `minutes_played` (derivation documented and tested) |
-| `fact_events` | event | `event_id`, `match_id`, `event_index`, `period`, `minute`, `second`, `type_name`, `team_id`, `player_id`, `possession`, `play_pattern`, `x`, `y`, `under_pressure` |
-| `fact_shots` | shot (periods 1–4) | `shot_id`, `match_id`, `team_id`, `player_id`, `event_index`, `period`, `minute`, `second`, `x`, `y`, `body_part`, `shot_type`, `technique`, `play_pattern`, `under_pressure`, `first_time`, `one_on_one`, `key_pass_id`, `is_penalty`, `is_goal`, `outcome_name`, `end_x`, `end_y`, `end_z`, `statsbomb_xg` |
+| `fact_player_appearances` | player named in a team's lineup × match, unused substitutes included | `match_id`, `team_id`, `player_id`, `jersey_number`, `is_starter` (from the `Starting XI` event), `appeared`, `sent_off`, `minutes_played` |
+| `fact_events` | event | `event_id`, `match_id`, `event_index`, `period`, `minute`, `second`, `type_name`, `team_id`, `player_id`, `possession`, `play_pattern`, `x`, `y`, `has_valid_location`, `under_pressure` |
+| `fact_shots` | shot (periods 1–4) | `shot_id`, `match_id`, `team_id`, `player_id`, `event_index`, `period`, `minute`, `second`, `x`, `y`, `body_part`, `shot_type`, `technique`, `play_pattern`, `under_pressure`, `first_time`, `one_on_one`, `key_pass_id`, `is_penalty`, `is_goal`, `outcome_name`, `end_x`, `end_y`, `end_z`, `statsbomb_xg`, `has_valid_location` |
 | `fact_own_goals` | own goal | `event_id`, `match_id`, `benefiting_team_id`, `period`, `minute` |
 
 Post-shot columns (`outcome_name`, `end_*`, `statsbomb_xg`) are kept in `fact_shots` for analysis
 and tagged `post_shot` in dbt metadata. The feature allowlist (§10.3) excludes them.
+
+`core.flagged_events` lists events kept in core but excluded by a content rule, one row per event
+× reason (`location_out_of_range`, `penalty_shootout`).
+
+`minutes_played` is the actual time on the pitch, **added time included**, periods 1–4 only: a
+player who plays a whole match gets the match's duration (96.4 minutes on average in PL 2015/16),
+not 90, so per-90 values are about 7% lower than on sites that count 90 minutes per match. It is
+derived from events, not lineups: time = period start + timestamp clamped to the period's length
+(a period ends at the latest `Half End`); a player comes on in `Starting XI`, as a substitution
+replacement or with Player On, and goes off when substituted, with Player Off, or with a Red Card
+or Second Yellow while on the pitch. The derivation and its tests are in
+`docs/modules/02_staging_core.md`.
 
 ### 7.5 `features` (dbt)
 
@@ -521,12 +550,13 @@ one implementation.
 | Keys | `unique` + `not_null` on every primary key; unique `(competition_id, season_id)` |
 | Relationships | shots → matches, teams, players; predictions → shots; appearances → players |
 | Accepted values | shot outcome, shot type, body part, play pattern, period ∈ {1,2,3,4} for `fact_shots` |
-| Ranges | `0 ≤ x ≤ 120`, `0 ≤ y ≤ 80`; `0 ≤ statsbomb_xg ≤ 1` |
+| Ranges | `0 ≤ x ≤ 120`, `0 ≤ y ≤ 80` where `has_valid_location` (a `warn` test counts the rows outside); `0 ≤ statsbomb_xg ≤ 1`; `0 ≤ minutes_played ≤` match duration |
+| Minutes | at most 11 players on the pitch; on/off changes alternate; teams without dismissal or Player Off total 11 × duration; minutes > 0 iff the lineup has a position spell |
 | Reconciliation | match score = shot goals + own goals (§4.3) |
 | Volume | each loaded match has > 0 events and a plausible shot count (warn outside 5–60) |
 | Season totals | in each `full` league, summed goals for = goals against and summed xG for = xG against; each club's points derive from its match results |
 | Coverage class | `mart_league_*` contain only `full` competition-seasons |
-| Coverage | number of matches per competition-season equals the manifest |
+| Coverage | each loaded match has events and a lineup for exactly two teams (a broken match already fails the load run); matches loaded versus expected is reported in `dim_competition_season`, with a `warn` test when below |
 
 Severity: key, relationship and reconciliation failures are `error` (the pipeline stops before
 scoring); volume and plausibility checks are `warn`.
@@ -534,8 +564,9 @@ scoring); volume and plausibility checks are `warn`.
 ### 8.2 Recording results
 
 - Loader rejects → `meta.rejected_records`.
-- Rows excluded by content rules (e.g. invalid coordinates) are kept in a dbt quarantine model with
-  a reason code, so exclusions are countable and explainable.
+- Rows excluded by content rules (e.g. invalid coordinates) stay in core and are listed in
+  `core.flagged_events` with a reason code, so exclusions are countable and explainable. Nothing
+  is deleted; each consumer filters (M4 drops `has_valid_location = false` from training).
 - dbt `run_results.json` → `meta.dq_results` after each build.
 - Schema drift → `meta.schema_drift`.
 
@@ -565,8 +596,8 @@ an optional weekly run to detect source updates.
 start_run
   → extract            (manifest, diff, download changed files)
   → load_raw           (replace-by-match, drift detection)
-  → dbt_build_core     (staging, core, features + their tests)
-  → record_dq_results
+  → transform          (goallens transform: dbt build of staging, core, features + their
+                        tests; results recorded in meta.dq_results even when it fails)
   → score_shots        (active model → ml.shot_predictions; skip if no active model)
   → dbt_build_marts    (marts + tests)
   → finish_run
@@ -611,7 +642,7 @@ it.
 
 | Feature | Set | Source | Known at shot time | Missing handling |
 |---|---|---|---|---|
-| `distance_to_goal` | v1 | Python, from `x`, `y` | Yes | Row quarantined upstream if `x`/`y` invalid |
+| `distance_to_goal` | v1 | Python, from `x`, `y` | Yes | Row excluded if `has_valid_location` is false |
 | `shot_angle` (radians, angle subtended by the posts) | v1 | Python | Yes | Same |
 | `body_part` (foot / head / other) | v1 | staging | Yes | `'unknown'` category |
 | `shot_type` (open play / free kick / other) | v1 | staging | Yes | `'unknown'` |
@@ -815,13 +846,14 @@ make up            # start PostgreSQL
 make migrate       # alembic upgrade head
 make extract       # goallens extract
 make load          # goallens load
-make transform     # dbt build (staging, core, features)
+make transform     # goallens transform: dbt build (staging, core, features) + meta.dq_results
+make dbt-docs      # dbt docs generate and serve (lineage)
 make score         # goallens score
 make marts         # dbt build (marts)
 make pipeline      # all of the above, in order
 make train         # goallens train  (registers an inactive model)
 make app           # streamlit run app/streamlit_app.py
-make test          # pytest + dbt test on fixtures
+make test          # pytest, including dbt build on fixtures in the <db>_test database
 make airflow-up    # docker compose --profile airflow up -d
 ```
 
@@ -853,7 +885,7 @@ matches, events, shots and goals are reported.
 
 ### M2 — Staging and core (dbt)
 **Deliverables:** dbt project, staging and core models, schema YAML with descriptions, §8 tests,
-quarantine model, `dq_results` capture, `docs/source_semantics.md`.
+`flagged_events`, `dq_results` capture, `docs/source_semantics.md`.
 **Acceptance:** `dbt build` passes on fixtures and on PL 2015/16; reconciliation test passes or
 every exception is explained; `dbt docs` lineage renders.
 
