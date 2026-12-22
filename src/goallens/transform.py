@@ -24,6 +24,8 @@ MANIFEST = DBT_PROJECT / "target" / "manifest.json"
 
 LATEST_LOAD = text("SELECT run_id FROM meta.pipeline_runs ORDER BY started_at DESC LIMIT 1")
 
+TESTS = ("test", "unit_test")
+
 INSERT_RESULT = text("""
     INSERT INTO meta.dq_results (run_id, invocation_id, unique_id, resource_type, node_name,
                                  model, status, failures, message, executed_at)
@@ -61,7 +63,7 @@ def _tested_model(node: dict) -> str | None:
 
 def result_rows(run_results: dict, manifest: dict) -> list[dict]:
     """One dq_results row per node in run_results.json."""
-    nodes = manifest.get("nodes", {})
+    nodes = manifest.get("nodes", {}) | manifest.get("unit_tests", {})
     rows = []
     for result in run_results["results"]:
         unique_id = result["unique_id"]
@@ -73,7 +75,7 @@ def result_rows(run_results: dict, manifest: dict) -> list[dict]:
                 "unique_id": unique_id,
                 "resource_type": resource_type,
                 "node_name": node.get("name", _name(unique_id)),
-                "model": _tested_model(node) if resource_type == "test" else _name(unique_id),
+                "model": _tested_model(node) if resource_type in TESTS else _name(unique_id),
                 "status": result["status"],
                 "failures": result.get("failures"),
                 "message": result.get("message"),

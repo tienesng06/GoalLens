@@ -13,12 +13,15 @@ Match 1 (2-1): period 1 ends at 47:30 (away team's Half End at 47:29.5), period 
   play by 1010, own goal by the away keeper.
   Away: 2004 off with a Second Yellow (foul_committed), 2006 off with a Red Card (bad_behaviour)
   timed after the period 1 Half End; 2016 comes on. Penalty goal by 2013. A pass at [120.9, 2.8].
-  Lineups keep "Final Whistle" for the sent-off players. Player 1003 is spelled "O''Name".
+  Lineups keep "Final Whistle" for the sent-off players. Player 1003 is spelled "O'Name".
 Match 2 (1-1): period 1 ends at 46:10, period 2 at 45:30.
   Home: corner kick scored directly from [120.2, 1.0]; 2016 now plays for home; 1006 has a
-  position spell whose periods are inverted; 1003 is spelled "O'Name"; 1004's country differs
-  from match 1. Away: temporary Player Off/On for 2005; half-time substitution; goal by 2012.
+  position spell whose periods are inverted; 1003 is spelled "O''Name", and
+  as the later match wins the tie, only the repair in staging gives the right name; 1004's
+  country differs from match 1. 2016 has a shot here and none for away in match 1.
+  Away: temporary Player Off/On for 2005; half-time substitution; goal by 2012.
   A shootout (period 5), a shot without flags and an unknown key ("mystery_key").
+Every shot has its own xG, so a wrong join or filter changes the hand-calculated sums.
 """
 
 import json
@@ -27,6 +30,8 @@ from pathlib import Path
 OUT = Path(__file__).parent / "statsbomb"
 TEAMS = {101: "Home FC", 102: "Away FC"}
 REGULAR = {"id": 1, "name": "Regular Play"}
+FREE_KICK = {"id": 3, "name": "From Free Kick"}
+THROW_IN = {"id": 4, "name": "From Throw In"}
 
 
 def ts(seconds: float) -> str:
@@ -104,12 +109,13 @@ class Match:
         player,
         location,
         outcome,
+        xg,
         shot_type="Open Play",
         flags=None,
         **extra,
     ) -> None:
         shot = {
-            "statsbomb_xg": 0.1,
+            "statsbomb_xg": xg,
             "end_location": [120.0, 40.0, 1.0],
             "outcome": {"id": 0, "name": outcome},
             "type": {"id": 0, "name": shot_type},
@@ -182,11 +188,12 @@ def match_1() -> tuple[list, list]:
         1010,
         [108.0, 40.0],
         "Goal",
+        0.45,
         under_pressure=True,
         flags={"first_time": True, "one_on_one": True, "key_pass_id": key_pass["id"]},
     )
     m.event("Pass", 1, 1200, 102, player=2003, location=[120.9, 2.8], **{"pass": {}})
-    m.shot(1, 1500, 102, 2010, [100.0, 30.0], "Blocked")  # no flags at all
+    m.shot(1, 1500, 102, 2010, [100.0, 30.0], "Blocked", 0.07, play_pattern=FREE_KICK)  # no flags
     m.event(
         "Foul Committed",
         1,
@@ -245,12 +252,13 @@ def match_1() -> tuple[list, list]:
         2013,
         [108.0, 40.0],
         "Goal",
+        0.78,
         shot_type="Penalty",
         play_pattern={"id": 9, "name": "Other"},
     )
     m.end_half(2, {101: 2880.0, 102: 2880.0})
     lineups = [
-        lineup(101, HOME_XI, [1012, 1013, 1014], [1015, 1016], names={1003: "Jack O''Name"}),
+        lineup(101, HOME_XI, [1012, 1013, 1014], [1015, 1016], names={1003: "Jack O'Name"}),
         lineup(102, AWAY_XI, [2012, 2013, 2016], [2014, 2015]),
     ]
     return m.events, lineups
@@ -270,6 +278,7 @@ def match_2() -> tuple[list, list]:
         1007,
         [120.2, 1.0],
         "Goal",
+        0.02,
         shot_type="Corner",
         play_pattern={"id": 2, "name": "From Corner"},
     )
@@ -277,15 +286,16 @@ def match_2() -> tuple[list, list]:
     m.start_half(2)
     m.sub(2, 0, 102, 2011, 2012)
     m.sub(2, 600, 101, 1011, 2016)
-    m.shot(2, 900, 102, 2012, [100.0, 35.0], "Goal", mystery_key=1)
+    m.shot(2, 900, 102, 2012, [100.0, 35.0], "Goal", 0.31, mystery_key=1)
     m.sub(2, 1200, 101, 1010, 1012)
     m.sub(2, 1500, 102, 2010, 2013)
     m.sub(2, 1800, 101, 1009, 1013)
-    m.shot(2, 2000, 101, 1002, [95.0, 45.0], "Off T", flags={"aerial_won": True})
+    aerial = {"aerial_won": True}
+    m.shot(2, 2000, 101, 2016, [95.0, 45.0], "Off T", 0.05, flags=aerial, play_pattern=THROW_IN)
     m.sub(2, 2400, 102, 2009, 2014)
     m.end_half(2, {101: 2730.0, 102: 2730.0})
-    m.shot(5, 0, 101, 1002, [108.0, 40.0], "Goal", shot_type="Penalty")
-    m.shot(5, 60, 102, 2002, [108.0, 40.0], "Saved", shot_type="Penalty")
+    m.shot(5, 0, 101, 1002, [108.0, 40.0], "Goal", 0.78, shot_type="Penalty")
+    m.shot(5, 60, 102, 2002, [108.0, 40.0], "Saved", 0.78, shot_type="Penalty")
     inverted = [  # as for three players in real match 3754217
         spell("00:00", "45:12", 1, 2, "Starting XI", "Tactical Shift"),
         spell("45:12", "47:40", 2, 1, "Tactical Shift", "Tactical Shift"),
@@ -297,7 +307,7 @@ def match_2() -> tuple[list, list]:
             HOME_XI,
             [1012, 1013, 2016],
             [1014, 1015],
-            names={1003: "Jack O'Name"},
+            names={1003: "Jack O''Name"},
             countries={1004: "Wales"},
             special={1006: inverted},
         ),

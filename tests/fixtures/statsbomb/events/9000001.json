@@ -426,7 +426,7 @@
    40.0
   ],
   "shot": {
-   "statsbomb_xg": 0.1,
+   "statsbomb_xg": 0.45,
    "end_location": [
     120.0,
     40.0,
@@ -506,8 +506,8 @@
    "name": "Away FC"
   },
   "play_pattern": {
-   "id": 1,
-   "name": "Regular Play"
+   "id": 3,
+   "name": "From Free Kick"
   },
   "team": {
    "id": 102,
@@ -523,7 +523,7 @@
    30.0
   ],
   "shot": {
-   "statsbomb_xg": 0.1,
+   "statsbomb_xg": 0.07,
    "end_location": [
     120.0,
     40.0,
@@ -1169,7 +1169,7 @@
    40.0
   ],
   "shot": {
-   "statsbomb_xg": 0.1,
+   "statsbomb_xg": 0.78,
    "end_location": [
     120.0,
     40.0,

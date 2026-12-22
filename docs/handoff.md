@@ -17,7 +17,8 @@ Current state of the project for a new session. Rules for this file are in
 
 ## In progress
 
-M3, in the order of [plans/m3.md](plans/m3.md) section 10. Done: nothing yet. Next: step 1.
+M3, in the order of [plans/m3.md](plans/m3.md) section 10. Done: step 1 (review items; `make lint test`:
+73 tests). Next: step 2.
 
 ## Known limits and open questions
 

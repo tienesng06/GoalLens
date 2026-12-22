@@ -116,8 +116,12 @@ models:
         description: >
           Shown a Red Card or Second Yellow in the match, including when not on the pitch.
         data_tests: [not_null]
+      - name: seconds_played
+        description: Unrounded seconds on the pitch; sum this one, not minutes_played.
+        data_tests: [not_null]
       - name: minutes_played
         description: >
+          seconds_played / 60, rounded to 2 decimals.
           Actual minutes on the pitch, added time included, periods 1-4 only. Playing a whole
           match gives dim_match.duration_seconds / 60 (96.4 on average in PL 2015/16), not 90, so
           per-90 values are about 7% lower than on sites that count 90 minutes per match.

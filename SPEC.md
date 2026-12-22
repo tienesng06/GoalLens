@@ -428,7 +428,7 @@ schema YAML, which are the source of truth.
 - **`schema_drift`** — `id`, `run_id`, `entity`, `key_path`, `change` (`new`/`missing`),
   `source_file_id`.
 - **`dq_results`** — `id`, `run_id`, `invocation_id`, `unique_id`, `resource_type`
-  (`test`/`model`/`seed`/`invocation`), `node_name`, `model` (for a test: the model it tests),
+  (`test`/`unit_test`/`model`/`seed`/`invocation`), `node_name`, `model` (for a test: the model it tests),
   `status`, `failures`, `message`, `executed_at`. Written by `goallens transform` from dbt's
   `run_results.json` and `manifest.json`, also when the build fails; one `invocation` error row
   when dbt wrote no results. `run_id` is the latest load run, i.e. the raw data the build read.
@@ -470,7 +470,7 @@ requires it.
 | `dim_match` | match | `match_id`, `competition_id`, `season_id`, `match_date`, `kick_off`, `match_week`, `home_team_id`, `away_team_id`, `home_score`, `away_score`, `data_version`, `last_updated` |
 | `dim_team` | team | `team_id`, `team_name`, `team_gender` |
 | `dim_player` | player | `player_id`, `player_name`, `player_nickname`, `country` |
-| `fact_player_appearances` | player named in a team's lineup × match, unused substitutes included | `match_id`, `team_id`, `player_id`, `jersey_number`, `is_starter` (from the `Starting XI` event), `appeared`, `sent_off`, `minutes_played` |
+| `fact_player_appearances` | player named in a team's lineup × match, unused substitutes included | `match_id`, `team_id`, `player_id`, `jersey_number`, `is_starter` (from the `Starting XI` event), `appeared`, `sent_off`, `seconds_played` (unrounded; the one to sum), `minutes_played` |
 | `fact_events` | event | `event_id`, `match_id`, `event_index`, `period`, `minute`, `second`, `type_name`, `team_id`, `player_id`, `possession`, `play_pattern`, `x`, `y`, `has_valid_location`, `under_pressure` |
 | `fact_shots` | shot (periods 1–4) | `shot_id`, `match_id`, `team_id`, `player_id`, `event_index`, `period`, `minute`, `second`, `x`, `y`, `body_part`, `shot_type`, `technique`, `play_pattern`, `under_pressure`, `first_time`, `one_on_one`, `key_pass_id`, `is_penalty`, `is_goal`, `outcome_name`, `end_x`, `end_y`, `end_z`, `statsbomb_xg`, `has_valid_location` |
 | `fact_own_goals` | own goal | `event_id`, `match_id`, `benefiting_team_id`, `period`, `minute` |
@@ -551,7 +551,7 @@ one implementation.
 | Relationships | shots → matches, teams, players; predictions → shots; appearances → players |
 | Accepted values | shot outcome, shot type, body part, play pattern, period ∈ {1,2,3,4} for `fact_shots` |
 | Ranges | `0 ≤ x ≤ 120`, `0 ≤ y ≤ 80` where `has_valid_location` (a `warn` test counts the rows outside); `0 ≤ statsbomb_xg ≤ 1`; `0 ≤ minutes_played ≤` match duration |
-| Minutes | at most 11 players on the pitch; on/off changes alternate; teams without dismissal or Player Off total exactly 11 × duration in unrounded seconds; minutes > 0 iff the lineup has a position spell |
+| Minutes | at most 11 players on the pitch; on/off changes alternate; for teams without dismissal or Player Off, `fact_player_appearances.seconds_played` totals exactly 11 × duration; minutes > 0 iff the lineup has a position spell |
 | Reconciliation | match score = shot goals + own goals (§4.3) |
 | Volume | each loaded match has > 0 events and a plausible shot count (warn outside 5–60) |
 | Season totals | in each `full` league, summed goals for = goals against and summed xG for = xG against; each club's points derive from its match results |
