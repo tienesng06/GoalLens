@@ -17,6 +17,7 @@ from goallens.load import pipeline_lock
 
 logger = logging.getLogger(__name__)
 
+# shortcut: assumes a source checkout (repo root above src/); M5 sets it for the Airflow image.
 DBT_PROJECT = Path(__file__).parents[2] / "dbt" / "goallens"
 RUN_RESULTS = DBT_PROJECT / "target" / "run_results.json"
 MANIFEST = DBT_PROJECT / "target" / "manifest.json"
@@ -117,6 +118,7 @@ def run_transform(settings: Settings, engine: Engine) -> int:
         run_id = lock_conn.scalar(LATEST_LOAD)
         if run_id is None:
             raise TransformError("no load run found; run goallens load first")
+        lock_conn.commit()  # hold only the session lock during the build, not a transaction
         RUN_RESULTS.unlink(missing_ok=True)  # a stale file would be recorded as this build
         exit_code = None
         try:
