@@ -11,6 +11,11 @@ macro-paths: [macros]
 flags:
   send_anonymous_usage_stats: false
 
+vars:
+  # Below this many minutes a player's per-90 values are flagged as a small sample. Measured on PL
+  # 2015/16: odd/even-match correlation of npxG per 90 levels off here (docs/plans/m3.md).
+  player_min_minutes: 450
+
 models:
   goallens:
     staging:
@@ -18,6 +23,9 @@ models:
       +materialized: view
     core:
       +schema: core
+      +materialized: table
+    marts:
+      +schema: marts
       +materialized: table
 
 seeds:

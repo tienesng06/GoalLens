@@ -282,3 +282,44 @@ models:
     data_tests:
       - unique:
           column_name: "(event_id || ':' || reason_code)"
+
+unit_tests:
+  - name: coverage_class_rules
+    description: >
+      Season 1: one club, home and away, in all 10 matches. 2: the same with 9 matches. 3: 10
+      matches, no club in all of them. 4: a complete double round robin of 3 teams with a seed row.
+      5: the same matches without a seed row. 6: nothing loaded.
+    model: dim_competition_season
+    given:
+      - input: ref('stg_competitions')
+        format: sql
+        rows: |
+          select 1 as competition_id, s as season_id, null as competition_name,
+              null as season_name, null as country_name, null as competition_gender,
+              false as competition_youth, false as competition_international
+          from generate_series(1, 6) as s
+      - input: ref('expected_season_matches')
+        rows:
+          - {competition_id: 1, season_id: 4, teams: 3, expected_matches: 6}
+      - input: ref('stg_matches')
+        format: sql
+        rows: |
+          select 1000 * s + i as match_id, 1 as competition_id, s as season_id,
+              case when i % 2 = 0 then 100 else 200 + i end as home_team_id,
+              case when i % 2 = 0 then 200 + i else 100 end as away_team_id
+          from generate_series(1, 2) as s, generate_series(1, 10) as i
+          where s = 1 or i <= 9
+          union all
+          select 3000 + i, 1, 3, 300 + i, 400 + i from generate_series(1, 10) as i
+          union all
+          select 1000 * s + 10 * h + a, 1, s, h, a
+          from generate_series(4, 5) as s, generate_series(1, 3) as h, generate_series(1, 3) as a
+          where h <> a
+    expect:
+      rows:
+        - {season_id: 1, matches_loaded: 10, coverage_class: single_club}
+        - {season_id: 2, matches_loaded: 9, coverage_class: sparse}
+        - {season_id: 3, matches_loaded: 10, coverage_class: sparse}
+        - {season_id: 4, matches_loaded: 6, coverage_class: full}
+        - {season_id: 5, matches_loaded: 6, coverage_class: sparse}
+        - {season_id: 6, matches_loaded: 0, coverage_class: not_loaded}

@@ -5,18 +5,14 @@ The fixtures and their traps are described in tests/fixtures/make_fixtures.py. M
 """
 
 import json
-import shutil
 from decimal import Decimal
 
 import pytest
 from sqlalchemy import text
 
-from goallens.config import get_settings
-from goallens.extract import landing_dir
-from goallens.load import LOCK_KEY, LoadLocked, run_load
+from goallens.load import LOCK_KEY, LoadLocked
 from goallens.transform import MANIFEST, run_transform
-from tests.conftest import FIXTURES
-from tests.integration.conftest import RAW_AND_META_TABLES, rows
+from tests.integration.conftest import latest_results, rows
 
 pytestmark = pytest.mark.integration
 
@@ -26,47 +22,6 @@ EXPECTED_WARNINGS = {
     "assert_matches_not_below_expected",  # 2 of 380 matches
     "assert_shots_per_match_plausible",  # 3 in-game shots per fixture match
 }
-
-
-@pytest.fixture(scope="module")
-def settings(test_db_url, tmp_path_factory):
-    assert test_db_url.database.endswith("_test")
-    values = {
-        "data_root": tmp_path_factory.mktemp("data"),
-        "statsbomb_commit_sha": "a" * 40,
-        "scope": "2:27",
-        "postgres_db": test_db_url.database,
-    }
-    return get_settings().model_copy(update=values)
-
-
-@pytest.fixture(scope="module")
-def built(engine, settings):
-    """Load the fixtures and run transform once; drop dbt's schemas afterwards.
-
-    The staging views depend on raw tables and would block alembic downgrade in other tests.
-    """
-    with engine.begin() as conn:
-        conn.execute(text(f"TRUNCATE {RAW_AND_META_TABLES}"))
-    shutil.copytree(FIXTURES, landing_dir(settings), dirs_exist_ok=True)
-    assert run_load(settings, engine)["status"] == "success"
-    exit_code = run_transform(settings, engine)
-    yield exit_code
-    with engine.begin() as conn:
-        conn.execute(text("DROP SCHEMA IF EXISTS staging, core CASCADE"))
-
-
-def latest_results(engine):
-    """(node_name, resource_type, status) of the latest transform's dq_results rows."""
-    return rows(
-        engine,
-        """
-        SELECT node_name, resource_type, status FROM meta.dq_results
-        WHERE invocation_id = (
-            SELECT invocation_id FROM meta.dq_results ORDER BY id DESC LIMIT 1
-        )
-        """,
-    )
 
 
 def test_build_passes_with_only_the_expected_warnings(built, engine):
@@ -79,17 +34,19 @@ def test_build_passes_with_only_the_expected_warnings(built, engine):
 def test_every_test_is_recorded(built, engine):
     manifest = json.loads(MANIFEST.read_text())
     tests = {n["name"] for n in manifest["nodes"].values() if n["resource_type"] == "test"}
-    recorded = {name for name, kind, _ in latest_results(engine) if kind == "test"}
-    assert recorded == tests
+    unit_tests = {n["name"] for n in manifest["unit_tests"].values()}
+    recorded = latest_results(engine)
+    assert {name for name, kind, _ in recorded if kind == "test"} == tests
+    assert {name for name, kind, _ in recorded if kind == "unit_test"} == unit_tests
 
 
-def test_dbt_creates_only_the_staging_and_core_schemas(built, engine):
+def test_dbt_creates_only_its_own_schemas(built, engine):
     schemas = rows(
         engine,
         "SELECT schema_name FROM information_schema.schemata "
-        "WHERE schema_name LIKE '%staging%' OR schema_name LIKE '%core%'",
+        "WHERE schema_name ~ 'staging|core|marts'",
     )
-    assert sorted(schemas) == [("core",), ("staging",)]
+    assert sorted(schemas) == [("core",), ("marts",), ("staging",)]
 
 
 @pytest.mark.parametrize(

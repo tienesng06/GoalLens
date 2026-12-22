@@ -1,0 +1,316 @@
+version: 2
+
+# xg, npxg, xg_for ... are the xG in use, whose source is mart_match_shots.xg_source: StatsBomb's own
+# xG until M4, then the active GoalLens model. No value is rounded here.
+models:
+  - name: mart_match_shots
+    description: >
+      One row per in-game shot, with names and the xG in use. Defines xg and situation for every
+      other mart.
+    columns:
+      - name: shot_id
+        data_tests:
+          - unique
+          - not_null
+          - relationships:
+              arguments: {to: ref('fact_shots'), field: shot_id}
+      - name: match_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments: {to: ref('dim_match'), field: match_id}
+      - name: team_id
+        data_tests:
+          - relationships:
+              arguments: {to: ref('dim_team'), field: team_id}
+      - name: player_id
+        data_tests:
+          - relationships:
+              arguments: {to: ref('dim_player'), field: player_id}
+      - name: has_valid_location
+        description: False shots count for goals and xG but cannot be drawn on a pitch.
+      - name: situation
+        description: >
+          penalty; set_piece when the possession began with a corner or a free kick (play_pattern),
+          however many passes earlier; open_play otherwise, throw-ins included.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['penalty', 'set_piece', 'open_play']
+      - name: xg
+        description: The xG in use; see xg_source.
+        data_tests:
+          - not_null
+          - in_range:
+              arguments: {min_value: 0, max_value: 1}
+      - name: xg_source
+        description: >
+          'statsbomb' (interim, M3) or, from M4, the active model's version. Dashboard labels are
+          built from this column.
+        data_tests: [not_null]
+      - name: statsbomb_xg
+        description: StatsBomb's own xG, kept as the benchmark.
+
+  - name: mart_match_summary
+    description: One row per match × team; *_against columns are the opponent's numbers.
+    data_tests:
+      - unique:
+          column_name: "(match_id || ':' || team_id)"
+    columns:
+      - name: match_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments: {to: ref('dim_match'), field: match_id}
+      - name: team_id
+        data_tests: [not_null]
+      - name: goals
+        description: Official score, own goals in the team's favour included.
+      - name: shot_goals
+        description: Goals from the team's own shots; the ones to compare with xg.
+      - name: np_goals
+        description: shot_goals without penalties.
+      - name: npxg
+        description: xG without penalties, scored or missed.
+
+  - name: mart_coverage
+    description: >
+      One row per competition-season in competitions.json, loaded or not, with counts and the
+      coverage_class that decides which analyses are possible.
+    data_tests:
+      - unique:
+          column_name: "(competition_id || ':' || season_id)"
+    columns:
+      - name: competition_id
+        data_tests: [not_null]
+      - name: season_id
+        data_tests: [not_null]
+      - name: missing_matches
+        description: expected_matches - matches_loaded; NULL when the season has no seed row.
+      - name: goals
+        description: shot_goals + own_goals.
+
+  - name: mart_player_season
+    description: >
+      One row per player × team × competition-season, for players who came on. A player who played
+      for two teams has two rows (teams_in_season = 2). Own goals are not a player's goals.
+    data_tests:
+      - unique:
+          column_name: "(competition_id || ':' || season_id || ':' || team_id || ':' || player_id)"
+    columns:
+      - name: competition_id
+        data_tests: [not_null]
+      - name: season_id
+        data_tests: [not_null]
+      - name: team_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments: {to: ref('dim_team'), field: team_id}
+      - name: player_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments: {to: ref('dim_player'), field: player_id}
+      - name: seconds_played
+        data_tests: [not_null]
+      - name: minutes_played
+        description: Added time included, so a whole match is about 96 minutes, not 90.
+      - name: goals_minus_xg
+        description: One season of it is mostly chance; it does not prove finishing skill.
+      - name: npxg_p90
+        description: >
+          Per 90 minutes actually played, added time included: about 7% lower than on sites that
+          count 90 minutes per match. The same holds for every *_p90 column.
+        data_tests: [not_null]
+      - name: small_sample
+        description: Fewer than player_min_minutes (dbt_project.yml) minutes played.
+        data_tests: [not_null]
+
+  - name: mart_club_season
+    description: >
+      One row per club × competition-season, only where §3.5 allows club analysis: every club of a
+      full season, and the one club in every match of a single_club season.
+    data_tests:
+      - unique:
+          column_name: "(competition_id || ':' || season_id || ':' || team_id)"
+    columns:
+      - name: competition_id
+        data_tests: [not_null]
+      - name: season_id
+        data_tests: [not_null]
+      - name: team_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments: {to: ref('dim_team'), field: team_id}
+      - name: goals_for
+        description: Official goals, own goals in the club's favour included.
+      - name: goals_minus_xg
+        description: >
+          Attack: shot_goals_for - xg_for, own goals left out because they have no xG. Positive is
+          good: more goals than the chances were worth.
+      - name: goals_against_minus_xga
+        description: >
+          Defence: shot_goals_against - xg_against, own goals left out. Positive is BAD: more goals
+          conceded than the chances were worth. The sign reads the other way from goals_minus_xg.
+
+  - name: mart_club_match_trend
+    description: One row per club × match, in date order, for the clubs of mart_club_season.
+    data_tests:
+      - unique:
+          column_name: "(team_id || ':' || match_id)"
+    columns:
+      - name: match_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments: {to: ref('dim_match'), field: match_id}
+      - name: team_id
+        data_tests: [not_null]
+      - name: rolling5_xg_difference
+        description: Mean xG difference of the last 5 matches; NULL for the first 4.
+
+  - name: mart_league_table
+    description: >
+      League table per full competition-season. coverage_class comes from dim_competition_season.
+    data_tests:
+      - unique:
+          column_name: "(competition_id || ':' || season_id || ':' || team_id)"
+    columns:
+      - name: competition_id
+        data_tests: [not_null]
+      - name: season_id
+        data_tests: [not_null]
+      - name: team_id
+        data_tests: [not_null]
+      - name: rank
+        description: >
+          By points, goal difference, goals scored; still equal means the same rank. This is the
+          Premier League's rule. Other leagues may break ties differently (for example
+          head-to-head): check each one's rule before comparing with its official table (M5).
+      - name: rank_gap
+        description: >
+          rank_xg_difference - rank. Positive: the club finished higher than its xG difference ranks.
+
+  - name: mart_league_season
+    description: >
+      League averages per full competition-season. coverage_class comes from
+      dim_competition_season.
+    data_tests:
+      - unique:
+          column_name: "(competition_id || ':' || season_id)"
+    columns:
+      - name: competition_id
+        data_tests: [not_null]
+      - name: season_id
+        data_tests: [not_null]
+      - name: conversion_rate
+        description: Goals from shots / shots; own goals left out.
+      - name: home_advantage
+        description: Home points per match - away points per match.
+
+unit_tests:
+  - name: single_club_season_keeps_only_that_club
+    description: The opponents of a single_club season have too few matches for club analysis.
+    model: mart_club_season
+    given:
+      - input: ref('dim_competition_season')
+        rows:
+          - {competition_id: 1, season_id: 1, coverage_class: single_club, matches_loaded: 4}
+          - {competition_id: 1, season_id: 2, coverage_class: sparse, matches_loaded: 1}
+      - input: ref('mart_match_summary')
+        rows:
+          - {competition_id: 1, season_id: 1, match_id: 1, team_id: 10, points: 3}
+          - {competition_id: 1, season_id: 1, match_id: 1, team_id: 20, points: 0}
+          - {competition_id: 1, season_id: 1, match_id: 2, team_id: 10, points: 3}
+          - {competition_id: 1, season_id: 1, match_id: 2, team_id: 20, points: 0}
+          - {competition_id: 1, season_id: 1, match_id: 3, team_id: 10, points: 1}
+          - {competition_id: 1, season_id: 1, match_id: 3, team_id: 30, points: 1}
+          - {competition_id: 1, season_id: 1, match_id: 4, team_id: 10, points: 0}
+          - {competition_id: 1, season_id: 1, match_id: 4, team_id: 30, points: 3}
+          - {competition_id: 1, season_id: 2, match_id: 5, team_id: 10, points: 3}
+          - {competition_id: 1, season_id: 2, match_id: 5, team_id: 20, points: 0}
+    expect:
+      rows:
+        - {competition_id: 1, season_id: 1, team_id: 10, matches: 4, points: 7}
+
+  - name: rolling_xg_difference_needs_five_matches
+    model: mart_club_match_trend
+    given:
+      - input: ref('mart_club_season')
+        rows:
+          - {competition_id: 1, season_id: 1, team_id: 10}
+      - input: ref('mart_match_summary')
+        format: csv
+        rows: |
+          competition_id,season_id,team_id,match_id,match_date,points,xg,xg_against
+          1,1,10,6,2015-09-12,1,11,0
+          1,1,10,1,2015-08-08,3,1,0
+          1,1,10,2,2015-08-15,1,2,0
+          1,1,10,3,2015-08-22,0,4,1
+          1,1,10,4,2015-08-29,3,4,0
+          1,1,10,5,2015-09-05,3,5,0
+          1,1,20,1,2015-08-08,0,0,1
+    expect:
+      format: csv
+      rows: |
+        team_id,match_id,match_number,cumulative_points,rolling5_xg_difference
+        10,1,1,3,
+        10,2,2,4,
+        10,3,3,4,
+        10,4,4,7,
+        10,5,5,10,3.0000000000000000
+        10,6,6,11,5.0000000000000000
+
+  - name: league_table_breaks_ties_and_shares_ranks
+    description: >
+      Four clubs on 10 points: goal difference puts 1 first, goals scored puts 2 above 3 and 4, who
+      share rank 3; the next rank is 5. The single_club season has no table.
+    model: mart_league_table
+    given:
+      - input: ref('dim_competition_season')
+        rows:
+          - {competition_id: 1, season_id: 1, coverage_class: full}
+          - {competition_id: 2, season_id: 1, coverage_class: single_club}
+      - input: ref('mart_club_season')
+        format: csv
+        rows: |
+          competition_id,season_id,team_id,points,goal_difference,goals_for,xg_difference
+          1,1,1,10,5,20,1
+          1,1,2,10,3,30,5
+          1,1,3,10,3,25,3
+          1,1,4,10,3,25,2
+          1,1,5,7,9,40,4
+          2,1,6,30,9,40,4
+    expect:
+      format: csv
+      rows: |
+        team_id,rank,rank_xg_difference,rank_gap
+        1,1,5,4
+        2,2,1,-1
+        3,3,3,0
+        4,3,4,1
+        5,5,2,-3
+
+  - name: league_season_leaves_out_single_club_seasons
+    model: mart_league_season
+    given:
+      - input: ref('dim_competition_season')
+        rows:
+          - {competition_id: 1, season_id: 1, coverage_class: full}
+          - {competition_id: 2, season_id: 1, coverage_class: single_club}
+      - input: ref('mart_match_summary')
+        rows:
+          - {competition_id: 1, season_id: 1, match_id: 1, is_home: true, points: 3}
+          - {competition_id: 2, season_id: 1, match_id: 2, is_home: true, points: 3}
+      - input: ref('mart_club_season')
+        rows:
+          - {competition_id: 1, season_id: 1, team_id: 1, points: 3, home_points: 3,
+             home_matches: 1, away_points: 0, away_matches: 1}
+          - {competition_id: 2, season_id: 1, team_id: 2, points: 3, home_points: 3,
+             home_matches: 1, away_points: 0, away_matches: 1}
+    expect:
+      rows:
+        - {competition_id: 1, season_id: 1, matches: 1, points_spread: 0}

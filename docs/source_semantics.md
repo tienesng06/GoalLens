@@ -30,6 +30,9 @@ with `coalesce(..., false)`, and every flag column has a `not_null` test.
   Corner 1 (`Kick Off` is also accepted).
 - Shootout shots (`period = 5`) are not in `fact_shots`; they are listed in `flagged_events` with
   reason `penalty_shootout`. PL 2015/16 has none.
+- `play_pattern` says how the **possession** began, not the shot: a shot several passes after a
+  corner is still `From Corner`. All 401 direct free kicks are `From Free Kick`; all 91 penalties
+  are `Other`. The marts call `From Corner` and `From Free Kick` set pieces (3,499 PL shots, 35%).
 - Own goals are separate events: `Own Goal For` (team = the team credited) and its twin
   `Own Goal Against`. They are in `fact_own_goals`.
 - For every match and team: score = goals from shots in periods 1-4 + own goals in its favour

@@ -25,3 +25,19 @@ seeds:
     data_tests:
       - unique:
           column_name: "(competition_id || ':' || season_id)"
+
+  - name: official_league_tables
+    description: >
+      Official final league tables, compared with mart_league_table by
+      assert_league_table_matches_official. Premier League 2015/16 comes from Wikipedia,
+      "2015–16 Premier League", revision 1391275729 (CC BY-SA 4.0), which cites the Premier League:
+      https://en.wikipedia.org/w/index.php?oldid=1391275729. Written by
+      scripts/fetch_official_table.py; do not edit by hand.
+    config:
+      column_types: {rank: integer}
+    columns:
+      - name: team_id
+        data_tests: [not_null]
+    data_tests:
+      - unique:
+          column_name: "(competition_id || ':' || season_id || ':' || team_id)"

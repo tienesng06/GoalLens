@@ -1,5 +1,7 @@
 """Integration tests run in a throwaway database, never in the configured one."""
 
+import shutil
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -9,6 +11,10 @@ from sqlalchemy import text
 
 from goallens.config import get_settings
 from goallens.db.engine import make_engine
+from goallens.extract import landing_dir
+from goallens.load import run_load
+from goallens.transform import DBT_PROJECT, _dbt_env, run_transform
+from tests.conftest import FIXTURES
 
 ROOT = Path(__file__).parents[2]
 
@@ -59,3 +65,68 @@ def rows(engine, sql, **params):
     """Run a query and return its rows as tuples."""
     with engine.connect() as conn:
         return [tuple(r) for r in conn.execute(text(sql), params)]
+
+
+@pytest.fixture(scope="module")
+def settings(test_db_url, tmp_path_factory):
+    assert test_db_url.database.endswith("_test")
+    values = {
+        "data_root": tmp_path_factory.mktemp("data"),
+        "statsbomb_commit_sha": "a" * 40,
+        "scope": "2:27",
+        "postgres_db": test_db_url.database,
+    }
+    return get_settings().model_copy(update=values)
+
+
+@pytest.fixture(scope="module")
+def built(engine, settings):
+    """Load the fixtures and run transform once; drop dbt's schemas afterwards.
+
+    The staging views depend on raw tables and would block alembic downgrade in other tests.
+    """
+    with engine.begin() as conn:
+        conn.execute(text(f"TRUNCATE {RAW_AND_META_TABLES}"))
+    shutil.copytree(FIXTURES, landing_dir(settings), dirs_exist_ok=True)
+    assert run_load(settings, engine)["status"] == "success"
+    exit_code = run_transform(settings, engine)
+    yield exit_code
+    with engine.begin() as conn:
+        conn.execute(text("DROP SCHEMA IF EXISTS staging, core, marts CASCADE"))
+
+
+def dbt(settings, *args) -> int:
+    """Run dbt on the throwaway database without recording it; return its exit code."""
+    command = ["dbt", *args, "--profiles-dir", "."]
+    return subprocess.run(command, cwd=DBT_PROJECT, env=_dbt_env(settings), check=False).returncode
+
+
+@pytest.fixture(scope="module")
+def full_season(built, engine, settings):
+    """Rebuild with a 2-team, 2-match season expected, so the fixture season becomes full.
+
+    The official-table test is left out: the fixture teams are not in the real table.
+    """
+    with engine.begin() as conn:
+        conn.execute(
+            text(
+                "UPDATE core.expected_season_matches SET teams = 2, expected_matches = 2 "
+                "WHERE competition_id = 2 AND season_id = 27"
+            )
+        )
+    official = "assert_league_table_matches_official"
+    exit_code = dbt(settings, "build", "--select", "dim_competition_season+", "--exclude", official)
+    assert exit_code == 0
+
+
+def latest_results(engine):
+    """(node_name, resource_type, status) of the latest transform's dq_results rows."""
+    return rows(
+        engine,
+        """
+        SELECT node_name, resource_type, status FROM meta.dq_results
+        WHERE invocation_id = (
+            SELECT invocation_id FROM meta.dq_results ORDER BY id DESC LIMIT 1
+        )
+        """,
+    )

@@ -17,8 +17,9 @@ Current state of the project for a new session. Rules for this file are in
 
 ## In progress
 
-M3, in the order of [plans/m3.md](plans/m3.md) section 10. Done: step 1 (review items; `make lint test`:
-73 tests). Next: step 2.
+M3, in the order of [plans/m3.md](plans/m3.md) section 10. Done: steps 1-5 (review items and the 8
+marts; `make lint test` and `make transform` pass, the PL 2015/16 table matches the official one).
+Next: step 6 (repository and dashboard).
 
 ## Known limits and open questions
 
@@ -29,8 +30,8 @@ M3, in the order of [plans/m3.md](plans/m3.md) section 10. Done: step 1 (review 
   Airflow image (`shortcut:` comment).
 - Running `make test` and `make transform` at the same time in one checkout shares
   `dbt/goallens/target/`; the reviewer uses its own clone.
-- The `single_club` branch of `coverage_class` has no test: neither the fixtures nor PL reach it.
-  Check it in M5 when Bundesliga 2015/16 is loaded.
+- `assert_full_teams_play_eleven_times_duration` covers 599 of 760 team-matches. The 161 with a
+  dismissal or a Player Off rely on the other minutes tests and the hand calculations.
 - SPEC §3.2 is not met until the owner supplies the StatsBomb logo (the media pack cannot be
   downloaded by script). Do not take it from anywhere else.
 - `mart_league_table` ranks by points, goal difference, goals scored: the Premier League rule. Check

@@ -521,20 +521,40 @@ one implementation.
 | Model | Purpose |
 |---|---|
 | `mart_coverage` | Matches, events, shots, goals per competition-season; partial-coverage flags |
-| `mart_match_shots` | Shot-level rows with team/player names and active-model xG, for shot maps |
+| `mart_match_shots` | Shot-level rows with team/player names, `situation`, the xG in use (`xg`, `xg_source`) and StatsBomb xG |
 | `mart_match_summary` | Per match × team: shots, goals, xG, npxG, StatsBomb xG |
 | `mart_club_season` | Per club × competition-season: matches, points, goals for/against, xG and npxG for/against, xG difference, goals − xG, shots for/against, xG per shot, home/away and set-piece splits |
 | `mart_club_match_trend` | Per club × match in date order: xG for/against, cumulative points, rolling 5-match xG difference |
-| `mart_league_table` | Per `full` competition-season × club: rank by points, rank by xG difference, and the gap between them |
+| `mart_league_table` | Per `full` competition-season × club: rank by points, rank by xG difference, and the gap between them (`rank_gap`, positive: higher in the table than by xG difference) |
 | `mart_league_season` | Per `full` competition-season: goals, shots and xG per match, conversion rate, xG per shot, home advantage, points spread |
 | `mart_player_season` | Per player × team × competition-season: matches, minutes, shots, goals, xG, npxG, goals − xG, per-90 values, sample-size fields |
+
+Definitions:
+- **xG in use.** `xg` and every column built on it hold the xG named by
+  `mart_match_shots.xg_source`: `statsbomb` until M4, then the active `model_version`. Only
+  `mart_match_shots` defines it. `statsbomb_xg` stays as the benchmark.
+- **Own goals** count in `goals` (the official score) but have no xG, so `goals_minus_xg` compares
+  xG with goals from shots only. For a club, `goals_against_minus_xga` does the same in defence,
+  where a **positive value is bad**.
+- **`situation`:** `penalty`; `set_piece` when the possession began with a corner or a free kick
+  (`play_pattern`); otherwise `open_play`, throw-ins included.
+- **Small sample:** a player-season under 450 minutes (`player_min_minutes`, measured in
+  `docs/plans/m3.md`).
+- **Coverage (§3.5) is applied in the marts**, not by the reader: `mart_club_*` hold only the clubs
+  allowed, `mart_league_*` only `full` seasons. Both read `coverage_class` from
+  `dim_competition_season`.
+- **Rank:** points, goal difference, goals scored, then a shared rank. This is the Premier League's
+  rule. Other leagues may use head-to-head: check each rule in M5 before comparing with its
+  official table.
+- Values are not rounded; the dashboard rounds for display.
 
 ### 7.8 Database rules
 
 - Natural source identifiers are preserved and used as keys.
 - Unique constraints back every idempotency guarantee.
 - Index columns that dashboards filter on (`match_id`, `team_id`, `player_id`,
-  `competition_id`, `season_id`, `model_version`) — via migrations or dbt post-hooks.
+  `competition_id`, `season_id`, `model_version`) — via migrations or dbt post-hooks. Marts with one
+  row per season or per club-season have at most a few hundred rows and get no index.
 - Partitioning only if a measured query justifies it.
 - No manual DDL against a deployed schema; migrations or dbt only.
 - No `.env` files or passwords in Git.
@@ -554,7 +574,9 @@ one implementation.
 | Minutes | at most 11 players on the pitch; on/off changes alternate; for teams without dismissal or Player Off, `fact_player_appearances.seconds_played` totals exactly 11 × duration; minutes > 0 iff the lineup has a position spell |
 | Reconciliation | match score = shot goals + own goals (§4.3) |
 | Volume | each loaded match has > 0 events and a plausible shot count (warn outside 5–60) |
-| Season totals | in each `full` league, summed goals for = goals against and summed xG for = xG against; each club's points derive from its match results |
+| Season totals | in each `full` league, summed goals for = goals against and summed xG for = xG against; each club's goals and xG equal those in `dim_match` and `fact_shots` (the only check for `single_club`); each club's points derive from its match results; player-season totals equal core |
+| Official table | `mart_league_table` equals the official final table in every column, for each `full` season in the seed `official_league_tables` |
+| Unit tests | `coverage_class` rules, tied ranks, the 5-match window, `single_club` filtering, on made-up rows |
 | Coverage class | `mart_league_*` contain only `full` competition-seasons |
 | Coverage | each loaded match has events and a lineup for exactly two teams (a broken match already fails the load run); matches loaded versus expected is reported in `dim_competition_season`, with a `warn` test when below |
 
@@ -801,6 +823,7 @@ goallens/
 │   ├── streamlit_app.py
 │   ├── components/pitch.py
 │   └── pages/
+├── scripts/fetch_official_table.py # run by hand: official league table → dbt seed
 ├── data/landing/                   # git-ignored
 ├── models/                         # git-ignored artifacts
 ├── reports/{figures/,evaluation.md}
@@ -846,10 +869,10 @@ make up            # start PostgreSQL
 make migrate       # alembic upgrade head
 make extract       # goallens extract
 make load          # goallens load
-make transform     # goallens transform: dbt build (staging, core, features) + meta.dq_results
+make transform     # goallens transform: dbt build (all layers; marts split off in M4) + meta.dq_results
 make dbt-docs      # dbt docs generate and serve (lineage)
 make score         # goallens score
-make marts         # dbt build (marts)
+make marts         # dbt build (marts), from M4: they need the scores
 make pipeline      # all of the above, in order
 make train         # goallens train  (registers an inactive model)
 make app           # streamlit run app/streamlit_app.py
