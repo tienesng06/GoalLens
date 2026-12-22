@@ -11,6 +11,7 @@ from decimal import Decimal as D
 from fractions import Fraction
 
 import pytest
+from sqlalchemy import text
 
 from tests.integration.conftest import dbt, rows
 
@@ -196,3 +197,19 @@ def test_league_season_averages(full_season, engine):
 
 def test_official_table_test_catches_a_wrong_table(full_season, settings):
     assert dbt(settings, "test", "--select", "assert_league_table_matches_official") == 1
+
+
+def test_a_full_season_without_a_tiebreak_rule_is_an_error(full_season, engine, settings):
+    check = ("test", "--select", "assert_full_seasons_have_tiebreak")
+    change = text(
+        "UPDATE core.expected_season_matches SET tiebreak = :rule "
+        "WHERE competition_id = 2 AND season_id = 27"
+    )
+    assert dbt(settings, *check) == 0
+    with engine.begin() as conn:
+        conn.execute(change, {"rule": None})
+    try:
+        assert dbt(settings, *check) == 1
+    finally:
+        with engine.begin() as conn:
+            conn.execute(change, {"rule": "goal_difference"})

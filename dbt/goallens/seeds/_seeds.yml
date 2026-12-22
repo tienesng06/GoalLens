@@ -4,14 +4,15 @@ seeds:
   - name: expected_season_matches
     description: >
       Number of teams and league matches expected in a competition-season, used for
-      coverage_class (SPEC §3.5). A season is `full` only if it has a row here. Single-club
-      seasons need no row.
+      coverage_class (SPEC §3.5), and how its table orders clubs level on points. A season is `full`
+      only if it has a row here. Single-club seasons need no row.
     config:
       column_types:
         competition_id: integer
         season_id: integer
         teams: integer
         expected_matches: integer
+        tiebreak: text
     columns:
       - name: competition_id
         data_tests: [not_null]
@@ -22,6 +23,17 @@ seeds:
       - name: expected_matches
         description: teams × (teams − 1), a double round robin.
         data_tests: [not_null]
+      - name: tiebreak
+        description: >
+          What separates clubs level on points. `goal_difference`: goal difference, goals scored.
+          `head_to_head`: points, then goal difference, in the matches between those clubs; then as
+          `goal_difference`. Empty until the league's rule has a source; a full season without it
+          fails assert_full_seasons_have_tiebreak. Premier League: the note under the table of the
+          page that official_league_tables cites.
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['goal_difference', 'head_to_head']
     data_tests:
       - unique:
           column_name: "(competition_id || ':' || season_id)"

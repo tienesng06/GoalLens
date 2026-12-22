@@ -553,9 +553,10 @@ Definitions:
 - **Coverage (§3.5) is applied in the marts**, not by the reader: `mart_club_*` hold only the clubs
   allowed, `mart_league_*` only `full` seasons. Both read `coverage_class` from
   `dim_competition_season`.
-- **Rank:** points, goal difference, goals scored, then a shared rank. This is the Premier League's
-  rule. Other leagues may use head-to-head: check each rule in M5 before comparing with its
-  official table.
+- **Rank:** points, then the season's `tiebreak` from the seed `expected_season_matches`:
+  `goal_difference` (goal difference, goals scored) or `head_to_head` (points, then goal difference, in
+  the matches between all clubs level on points; then as `goal_difference`). Clubs level on everything
+  share a rank. A `full` season without a tiebreak is an error, never ranked by a default.
 - Values are not rounded; the dashboard rounds for display.
 
 ### 7.8 Database rules

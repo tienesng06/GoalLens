@@ -26,7 +26,8 @@ owner before part C.
 |---|---|
 | A1 Plan saved | Done |
 | A2 `TRAIN_SCOPE` | Done |
-| A3 Ranking rule per league | Next |
+| A3 Ranking rule per league | Done |
+| A4 Official tables and missing matches | Next |
 
 A6 waits for the owner to free disk space (about 25 GB needed).
 
@@ -50,9 +51,6 @@ A6 waits for the owner to free disk space (about 25 GB needed).
   dismissal or a Player Off rely on the other minutes tests and the hand calculations.
 - SPEC §3.2 is not met until the owner supplies the StatsBomb logo (the media pack cannot be
   downloaded by script). Do not take it from anywhere else.
-- `mart_league_table` ranks by points, goal difference, goals scored: the Premier League rule. Check
-  each league's own rule in M5 before comparing with its official table (La Liga and Serie A may use
-  head-to-head).
 - The dashboard warns that a transform is due after every successful load that is newer than the
   build, even one that loaded nothing new.
 - The scatter labels on League Analysis can overlap where clubs are close (Crystal Palace and
