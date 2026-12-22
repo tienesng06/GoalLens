@@ -40,12 +40,13 @@ the list of known JSON key paths used for schema-drift detection. Each load is r
 ## Build and test the warehouse
 
 ```bash
-make transform  # dbt build of all layers with all tests (~20 s); results in meta.dq_results
+make transform  # dbt build of staging and core with their tests (~25 s)
+make marts      # dbt build of the marts with theirs (~4 s)
 make dbt-docs   # generate the dbt docs and serve the lineage on http://localhost:8080
 ```
 
-`make transform` exits non-zero if an error-level test fails; warnings are recorded but do not stop
-it. To run dbt by hand:
+Both record every result in `meta.dq_results` and exit non-zero if an error-level test fails;
+warnings do not stop them. `make marts` refuses to run on a failed transform. To run dbt by hand:
 `cd dbt/goallens && uv run --env-file ../../.env dbt build --profiles-dir .`. `make test` also runs the dbt build, on
 synthetic fixtures in the throwaway `<db>_test` database.
 

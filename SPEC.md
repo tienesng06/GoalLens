@@ -429,9 +429,11 @@ schema YAML, which are the source of truth.
   `source_file_id`.
 - **`dq_results`** — `id`, `run_id`, `invocation_id`, `unique_id`, `resource_type`
   (`test`/`unit_test`/`model`/`seed`/`invocation`), `node_name`, `model` (for a test: the model it tests),
-  `status`, `failures`, `message`, `executed_at`. Written by `goallens transform` from dbt's
+  `status`, `failures`, `message`, `executed_at`, `step` (`core`/`marts`). Written by
+  `goallens transform` (`core`: staging, core, features) and `goallens marts` from dbt's
   `run_results.json` and `manifest.json`, also when the build fails; one `invocation` error row
-  when dbt wrote no results. `run_id` is the latest load run, i.e. the raw data the build read.
+  when dbt wrote no results. `run_id` is the load whose raw data the build read: the latest load for
+  `core`, the latest core build's `run_id` for `marts`.
 
 `pipeline_runs` rows are written by `goallens load`; extract writes none (whether one Airflow run
 should span extract and load is decided in M5).
@@ -583,6 +585,12 @@ Definitions:
 Severity: key, relationship and reconciliation failures are `error` (the pipeline stops before
 scoring); volume and plausibility checks are `warn`.
 
+There are two builds, because marts need the scores and the scores need core and features:
+`goallens transform` excludes `marts source:ml`, `goallens marts` selects them. With dbt's default
+(eager) indirect selection every test that touches a mart or an `ml` table runs in the second, so
+the halves are exact complements (tested). `score` and `marts` refuse to run unless the latest core
+build passed.
+
 ### 8.2 Recording results
 
 - Loader rejects → `meta.rejected_records`.
@@ -621,7 +629,7 @@ start_run
   → transform          (goallens transform: dbt build of staging, core, features + their
                         tests; results recorded in meta.dq_results even when it fails)
   → score_shots        (active model → ml.shot_predictions; skip if no active model)
-  → dbt_build_marts    (marts + tests)
+  → build_marts        (goallens marts: dbt build of the marts + every test on marts or ml)
   → finish_run
 ```
 
@@ -769,9 +777,9 @@ chance, and does not by itself prove quality or luck.
 
 UX requirements: handle database and model errors; useful empty-state messages; explicit units and
 definitions; cache reads keyed by the latest `meta.dq_results.id` and the latest load run, so caches
-refresh after every load and every transform (a transform creates no run). Every page warns when the
-latest build failed, saying which tables were replaced and which kept, and when a successful load is
-newer than the latest build.
+refresh after every load and every build (a build creates no run). Every page warns when the latest
+build of either step (core, marts) failed, saying which tables were replaced and which kept, when the
+marts are older than core, and when a successful load is newer than the latest build.
 
 ---
 
@@ -876,10 +884,10 @@ make up            # start PostgreSQL
 make migrate       # alembic upgrade head
 make extract       # goallens extract
 make load          # goallens load
-make transform     # goallens transform: dbt build (all layers; marts split off in M4) + meta.dq_results
+make transform     # goallens transform: dbt build of staging, core, features + meta.dq_results
 make dbt-docs      # dbt docs generate and serve (lineage)
 make score         # goallens score
-make marts         # dbt build (marts), from M4: they need the scores
+make marts         # goallens marts: dbt build of the marts; they need the scores
 make pipeline      # all of the above, in order
 make train         # goallens train  (registers an inactive model)
 make app           # streamlit run app/streamlit_app.py

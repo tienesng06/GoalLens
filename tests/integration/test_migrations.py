@@ -35,8 +35,8 @@ def test_downgrade_keeps_recorded_unit_tests(clean_db, alembic_config):
         )
         conn.execute(
             text("""
-                INSERT INTO meta.dq_results (run_id, unique_id, resource_type, status)
-                VALUES (:run_id, :unique_id, 'unit_test', 'pass')
+                INSERT INTO meta.dq_results (run_id, step, unique_id, resource_type, status)
+                VALUES (:run_id, 'core', :unique_id, 'unit_test', 'pass')
             """),
             {"run_id": run_id, "unique_id": unique_id},
         )
@@ -46,3 +46,23 @@ def test_downgrade_keeps_recorded_unit_tests(clean_db, alembic_config):
         assert kept == [(unique_id, "test")]
     finally:
         command.upgrade(alembic_config, "head")
+
+
+def test_builds_recorded_before_the_split_become_marts_builds(clean_db, alembic_config):
+    command.downgrade(alembic_config, "0004")
+    try:
+        with clean_db.begin() as conn:
+            conn.execute(
+                text("""
+                    WITH run AS (
+                        INSERT INTO meta.pipeline_runs (run_id, commit_sha, scope, status)
+                        VALUES (gen_random_uuid(), repeat('a', 40), '[]', 'running')
+                        RETURNING run_id
+                    )
+                    INSERT INTO meta.dq_results (run_id, node_name, resource_type, status)
+                    SELECT run_id, 'dim_team', 'model', 'success' FROM run
+                """)
+            )
+    finally:
+        command.upgrade(alembic_config, "head")
+    assert rows(clean_db, "SELECT node_name, step FROM meta.dq_results") == [("dim_team", "marts")]

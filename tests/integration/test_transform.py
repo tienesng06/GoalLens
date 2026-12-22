@@ -5,13 +5,23 @@ The fixtures and their traps are described in tests/fixtures/make_fixtures.py. M
 """
 
 import json
+import subprocess
 from decimal import Decimal
 
 import pytest
 from sqlalchemy import text
 
+from goallens.db import repository
 from goallens.load import LOCK_KEY, LoadLocked
-from goallens.transform import MANIFEST, run_transform
+from goallens.transform import (
+    DBT_PROJECT,
+    MANIFEST,
+    SELECTION,
+    TransformError,
+    _dbt_env,
+    run_marts,
+    run_transform,
+)
 from tests.integration.conftest import latest_results, rows
 
 pytestmark = pytest.mark.integration
@@ -25,7 +35,7 @@ EXPECTED_WARNINGS = {
 
 
 def test_build_passes_with_only_the_expected_warnings(built, engine):
-    assert built == 0
+    assert built == (0, 0)
     results = latest_results(engine)
     assert {name for name, _, status in results if status == "warn"} == EXPECTED_WARNINGS
     assert {status for _, _, status in results} <= {"pass", "warn", "success"}
@@ -133,12 +143,52 @@ def test_coverage_class(built, engine):
     assert classes == [(2, 27, 2, "sparse"), (11, 27, 0, "not_loaded")]
 
 
-def test_transform_refuses_to_run_during_a_load(built, engine, settings):
+def test_the_two_builds_share_no_test_and_miss_none(built, settings):
+    """A test outside both would never run; in both, it could run before its tables exist."""
+
+    def tests(*selection):
+        kinds = ["--resource-type", "test", "--resource-type", "unit_test"]
+        found = subprocess.run(
+            ["dbt", "ls", "--quiet", "--profiles-dir", ".", *kinds, *selection],
+            cwd=DBT_PROJECT,
+            env=_dbt_env(settings),
+            check=True,
+            capture_output=True,
+            text=True,
+        )
+        return found.stdout.split()
+
+    core, marts = tests(*SELECTION["core"]), tests(*SELECTION["marts"])
+    assert core and marts
+    assert sorted(core + marts) == sorted(tests())
+
+
+@pytest.mark.parametrize("run", [run_transform, run_marts])
+def test_builds_refuse_to_run_during_a_load(built, engine, settings, run):
     with engine.connect() as other:
         other.execute(text("SELECT pg_advisory_lock(:k)"), {"k": LOCK_KEY})
-        with pytest.raises(LoadLocked, match="another load or transform is running"):
-            run_transform(settings, engine)
+        with pytest.raises(LoadLocked, match="another goallens command is running"):
+            run(settings, engine)
         other.execute(text("SELECT pg_advisory_unlock(:k)"), {"k": LOCK_KEY})
+
+
+def test_marts_ask_for_a_transform_when_no_core_build_is_recorded(built, engine, settings):
+    """The state right after migration 0005, whose old rows are all 'marts'."""
+    with engine.begin() as conn:
+        conn.execute(text("ALTER TABLE meta.dq_results RENAME TO dq_results_away"))
+        conn.execute(
+            text(
+                "CREATE TABLE meta.dq_results AS "
+                "SELECT * FROM meta.dq_results_away WHERE step = 'marts'"
+            )
+        )
+    try:
+        with pytest.raises(TransformError, match="run make transform first"):
+            run_marts(settings, engine)
+    finally:
+        with engine.begin() as conn:
+            conn.execute(text("DROP TABLE meta.dq_results"))
+            conn.execute(text("ALTER TABLE meta.dq_results_away RENAME TO dq_results"))
 
 
 def test_score_mismatch_fails_the_build_and_is_recorded(built, engine, settings):
@@ -153,6 +203,9 @@ def test_score_mismatch_fails_the_build_and_is_recorded(built, engine, settings)
         assert run_transform(settings, engine) != 0
         failed = [(n, s) for n, kind, s in latest_results(engine) if s in ("fail", "error")]
         assert failed == [("assert_score_reconciles", "fail")]
+        with pytest.raises(TransformError, match="run make transform again"):
+            run_marts(settings, engine)
+        assert repository.marts_behind(engine)
     finally:
         with engine.begin() as conn:
             conn.execute(set_score, {"s": 2, "m": M1})

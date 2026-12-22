@@ -10,10 +10,11 @@ from alembic.config import Config
 from sqlalchemy import text
 
 from goallens.config import get_settings
+from goallens.db import repository
 from goallens.db.engine import make_engine
 from goallens.extract import landing_dir
 from goallens.load import run_load
-from goallens.transform import DBT_PROJECT, _dbt_env, run_transform
+from goallens.transform import DBT_PROJECT, _dbt_env, run_marts, run_transform
 from tests.conftest import FIXTURES
 
 ROOT = Path(__file__).parents[2]
@@ -81,18 +82,18 @@ def settings(test_db_url, tmp_path_factory):
 
 @pytest.fixture(scope="module")
 def built(engine, settings):
-    """Load the fixtures and run transform once; drop dbt's schemas afterwards.
+    """Load the fixtures, run transform and marts once and return their exit codes.
 
-    The staging views depend on raw tables and would block alembic downgrade in other tests.
+    dbt's schemas are dropped afterwards: the staging views depend on raw
+    tables and would block alembic downgrade in other tests.
     """
     with engine.begin() as conn:
         conn.execute(text(f"TRUNCATE {RAW_AND_META_TABLES}"))
     shutil.copytree(FIXTURES, landing_dir(settings), dirs_exist_ok=True)
     assert run_load(settings, engine)["status"] == "success"
-    exit_code = run_transform(settings, engine)
-    yield exit_code
+    yield run_transform(settings, engine), run_marts(settings, engine)
     with engine.begin() as conn:
-        conn.execute(text("DROP SCHEMA IF EXISTS staging, core, marts CASCADE"))
+        conn.execute(text("DROP SCHEMA IF EXISTS staging, core, features, marts CASCADE"))
 
 
 def dbt(settings, *args) -> int:
@@ -120,13 +121,9 @@ def full_season(built, engine, settings):
 
 
 def latest_results(engine):
-    """(node_name, resource_type, status) of the latest transform's dq_results rows."""
-    return rows(
-        engine,
-        """
-        SELECT node_name, resource_type, status FROM meta.dq_results
-        WHERE invocation_id = (
-            SELECT invocation_id FROM meta.dq_results ORDER BY id DESC LIMIT 1
+    """(node_name, resource_type, status) of the latest build of each step."""
+    return list(
+        repository.latest_build(engine)[["node_name", "resource_type", "status"]].itertuples(
+            index=False, name=None
         )
-        """,
     )

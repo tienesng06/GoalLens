@@ -2,6 +2,7 @@
 
 import subprocess
 import sys
+from uuid import uuid4
 
 import pytest
 from sqlalchemy import text
@@ -18,11 +19,16 @@ HOME, AWAY = 101, 102
 
 def insert_result(conn, **values):
     """Add one dq_results row for the latest load."""
-    row = {"invocation_id": None, "resource_type": "invocation", "status": "error"} | values
+    row = {
+        "step": "core",
+        "invocation_id": None,
+        "resource_type": "invocation",
+        "status": "error",
+    } | values
     conn.execute(
         text("""
-            INSERT INTO meta.dq_results (run_id, invocation_id, resource_type, status)
-            SELECT run_id, :invocation_id, :resource_type, :status
+            INSERT INTO meta.dq_results (run_id, step, invocation_id, resource_type, status)
+            SELECT run_id, :step, :invocation_id, :resource_type, :status
             FROM meta.pipeline_runs ORDER BY started_at DESC LIMIT 1
         """),
         row,
@@ -98,7 +104,22 @@ def test_latest_build_finds_a_build_without_results(built, engine, undo_results)
         insert_result(conn)
         insert_result(conn)
     build = repository.latest_build(engine)
+    build = build[build["step"] == "core"]
     assert build[["resource_type", "status"]].values.tolist() == [["invocation", "error"]]
+
+
+def test_a_later_marts_build_does_not_hide_a_failed_core_build(built, engine, undo_results):
+    assert not repository.marts_behind(engine)
+    with engine.begin() as conn:
+        insert_result(conn, resource_type="test", status="fail", invocation_id=uuid4())
+    assert repository.marts_behind(engine)
+    with engine.begin() as conn:
+        insert_result(
+            conn, step="marts", resource_type="model", status="success", invocation_id=uuid4()
+        )
+    build = repository.latest_build(engine)
+    assert build[["step", "status"]].values.tolist() == [["core", "fail"], ["marts", "success"]]
+    assert not repository.marts_behind(engine)
 
 
 def test_freshness_notices_a_successful_load_after_the_build(built, engine, undo_results):

@@ -10,7 +10,7 @@ from goallens.config import get_settings
 from goallens.db.engine import make_engine
 from goallens.extract import ExtractError, landing_dir, run_extract
 from goallens.load import STOP_RUN, LoadError, run_load
-from goallens.transform import TransformError, run_transform
+from goallens.transform import TransformError, run_marts, run_transform
 
 logger = logging.getLogger("goallens")
 
@@ -31,8 +31,9 @@ def main(argv: list[str] | None = None) -> int:
     )
     commands.add_parser("load", help="load landed files into the raw layer")
     commands.add_parser(
-        "transform", help="build and test the dbt models; record results in meta.dq_results"
+        "transform", help="build and test staging, core and features; record results"
     )
+    commands.add_parser("marts", help="build and test the marts; record results")
     commands.add_parser("known-keys", help="rebuild known_keys.json from the landed files")
     args = parser.parse_args(argv)
     logging.basicConfig(
@@ -51,6 +52,8 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         if args.command == "transform":
             return run_transform(settings, engine)
+        if args.command == "marts":
+            return run_marts(settings, engine)
         result = run_load(settings, engine)
     except (ExtractError, LoadError, TransformError) as error:
         logger.error("%s", error)

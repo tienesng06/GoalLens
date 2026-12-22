@@ -2,7 +2,7 @@
 
 import streamlit as st
 
-from components.common import read, show_table
+from components.common import BUILD, read, show_table
 from goallens.db import repository
 
 SEVERAL = "nhiều model"
@@ -22,10 +22,10 @@ show_table(
     },
 )
 
-st.subheader("Kết quả build gần nhất")
+st.subheader("Kết quả build gần nhất của mỗi bước")
 build = read(repository.latest_build)
 if build.empty:
-    st.info("Chưa có build nào. Chạy `make transform`.")
+    st.info(f"Chưa có build nào. Chạy `{BUILD}`.")
 else:
     counts = build["status"].value_counts()
     for column, (status, count) in zip(st.columns(len(counts)), counts.items(), strict=True):
@@ -38,6 +38,7 @@ else:
     show_table(
         build,
         {
+            "step": "Bước",
             "resource_type": "Loại",
             "node_name": "Tên",
             "model": "Model",

@@ -21,7 +21,7 @@ def _read(engine: Engine, sql: str, **params: object) -> pd.DataFrame:
 
 
 def data_version(engine: Engine) -> tuple:
-    """Changes after every transform, failed ones included, and every load. The cache key."""
+    """Changes after every build, failed ones included, and every load. The cache key."""
     sql = """
         SELECT (SELECT max(id) FROM meta.dq_results), run_id::text, status
         FROM (SELECT 1) AS one
@@ -34,22 +34,35 @@ def data_version(engine: Engine) -> tuple:
 
 
 def latest_build(engine: Engine) -> pd.DataFrame:
-    """Every dq_results row of the latest transform.
+    """Every dq_results row of the latest build of each step, core and marts.
 
-    When dbt wrote no results there is a single 'invocation' row whose invocation_id is NULL, so
-    the latest row is also matched by its own id.
+    One step's build must not hide the other's failure. When dbt wrote no results there is a single
+    'invocation' row whose invocation_id is NULL, so the latest row is also matched by its own id.
     """
     return _read(
         engine,
         """
-        SELECT d.resource_type, d.node_name, d.model, d.status, d.failures, d.message, d.executed_at
+        SELECT d.step, d.resource_type, d.node_name, d.model, d.status, d.failures, d.message,
+            d.executed_at
         FROM meta.dq_results AS d
         INNER JOIN (
-            SELECT id, invocation_id FROM meta.dq_results ORDER BY id DESC LIMIT 1
+            SELECT DISTINCT ON (step) id, invocation_id
+            FROM meta.dq_results ORDER BY step, id DESC
         ) AS latest ON d.id = latest.id OR d.invocation_id = latest.invocation_id
-        ORDER BY d.resource_type, d.node_name
+        ORDER BY d.step, d.resource_type, d.node_name
         """,
     )
+
+
+def marts_behind(engine: Engine) -> bool:
+    """Core has been built, or tried, since the latest marts build."""
+    sql = """
+        SELECT coalesce(max(id) FILTER (WHERE step = 'core')
+            > max(id) FILTER (WHERE step = 'marts'), false)
+        FROM meta.dq_results
+    """
+    with engine.connect() as conn:
+        return conn.scalar(text(sql))
 
 
 def freshness(engine: Engine) -> pd.DataFrame:

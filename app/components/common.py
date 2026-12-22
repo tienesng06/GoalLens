@@ -18,6 +18,9 @@ SOURCE_URL = "https://github.com/statsbomb/open-data"
 # Chart colours, for the light theme set in .streamlit/config.toml.
 BLUE, INK, GREY, GRID = "#257de0", "#191919", "#666666", "#c2c2c2"
 
+# The commands that bring the marts up to date after a load.
+BUILD = "make transform marts"
+
 UNAVAILABLE = {
     "single_club": "chỉ có các trận của một câu lạc bộ",
     "sparse": "quá ít trận so với cả mùa",
@@ -47,7 +50,7 @@ def read(query: Callable, *args: object):
 
 
 def build_problems(build: pd.DataFrame) -> list[str]:
-    """What a failed build did to the tables, in words; empty when it succeeded."""
+    """What one failed build did to the tables, in words; empty when it succeeded."""
     bad = build[build["status"].isin(["fail", "error", "skipped"])]
     if (bad["resource_type"] == "invocation").any():
         return [
@@ -85,16 +88,21 @@ def _attribution() -> None:
 
 
 def _warnings() -> None:
-    build = read(repository.latest_build)
-    if problems := build_problems(build):
-        when = build["executed_at"].max()
-        st.error(
-            f"**Build gần nhất ({when:%Y-%m-%d %H:%M %Z}) thất bại.** Xem trang Data Quality.\n\n"
-            + "\n".join(f"- {p}" for p in problems)
+    for step, build in read(repository.latest_build).groupby("step"):
+        if problems := build_problems(build):
+            when = build["executed_at"].max()
+            st.error(
+                f"**Build {step} gần nhất ({when:%Y-%m-%d %H:%M %Z}) thất bại.** "
+                "Xem trang Data Quality.\n\n" + "\n".join(f"- {p}" for p in problems)
+            )
+    if read(repository.marts_behind):
+        st.warning(
+            "Marts chưa được build lại sau lần transform gần nhất, nên số liệu trên trang có thể "
+            f"cũ hơn core. Chạy `{BUILD}`."
         )
     freshness = read(repository.freshness)
     if not freshness.empty and freshness["not_built"].item():
-        st.warning("Có lần load mới hơn build gần nhất. Chạy `make transform` để cập nhật số liệu.")
+        st.warning(f"Có lần load mới hơn build gần nhất. Chạy `{BUILD}` để cập nhật số liệu.")
 
 
 def page_frame(run: Callable[[], None]) -> None:
@@ -109,8 +117,8 @@ def page_frame(run: Callable[[], None]) -> None:
         if not isinstance(error.orig, UndefinedTable):
             raise
         st.warning(
-            "Chưa có dữ liệu để hiển thị. Chạy `make transform` "
-            "(lần đầu: `make migrate extract load transform`)."
+            f"Chưa có dữ liệu để hiển thị. Chạy `{BUILD}` "
+            f"(lần đầu: `make migrate extract load`, rồi `{BUILD}`)."
         )
 
 
@@ -136,7 +144,7 @@ def loaded_seasons() -> pd.DataFrame:
     seasons = read(repository.coverage)
     seasons = seasons[seasons["matches_loaded"] > 0]
     if seasons.empty:
-        st.info("Chưa có trận nào được nạp. Chạy `make extract load transform`.")
+        st.info("Chưa có trận nào được nạp. Chạy `make extract load`, rồi `" + BUILD + "`.")
         st.stop()
     return seasons
 

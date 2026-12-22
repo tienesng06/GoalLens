@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := help
-.PHONY: help setup up down migrate extract load transform dbt-docs app lint format test
+.PHONY: help setup up down migrate extract load transform marts dbt-docs app lint format test
 
 help: ## Show available commands
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "%-10s %s\n", $$1, $$2}'
@@ -26,8 +26,11 @@ extract: .env ## Download the scope's StatsBomb files at the pinned commit
 load: .env ## Load landed files into the raw layer
 	uv run goallens load
 
-transform: .env ## Build and test the dbt models; record results in meta.dq_results
+transform: .env ## Build and test staging, core and features; record results in meta.dq_results
 	uv run goallens transform
+
+marts: .env ## Build and test the marts (after transform)
+	uv run goallens marts
 
 dbt-docs: .env ## Generate the dbt docs and serve them on http://localhost:8080
 	cd dbt/goallens && uv run --env-file ../../.env dbt docs generate --profiles-dir .

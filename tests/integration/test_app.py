@@ -110,7 +110,9 @@ def test_frame_reports_a_build_without_results(built, engine, undo_results):  # 
     with engine.begin() as conn:
         insert_result(conn)
     app = run_frame()
-    assert "thất bại" in words(app.error) and "không biết bảng nào" in words(app.error)
+    assert "Build core gần nhất" in words(app.error)
+    assert "không biết bảng nào" in words(app.error)
+    assert "Marts chưa được build lại" in words(app.main.warning)
     assert app.title[0].value == "page content"
 
 

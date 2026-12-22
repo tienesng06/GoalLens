@@ -18,7 +18,8 @@ Current state of the project for a new session. Rules for this file are in
 
 ## In progress
 
-M4, in the 12 steps of [plans/m4.md](plans/m4.md) section 5. Done: 1 (plan saved).
+M4, in the 12 steps of [plans/m4.md](plans/m4.md) section 5. Done: 1 (plan saved), 2 (`transform` and `marts` are
+separate builds).
 
 The test partition is opened once, in step 10: nobody runs `goallens model evaluate` on real data
 before that.

@@ -1,8 +1,8 @@
 """Load: validate landed files and replace each match in the raw layer in one transaction.
 
 Flow and failure rules are in SPEC §6.2 and §6.4. In short: one advisory lock per load (shared
-with transform), one meta.pipeline_runs row per load, one transaction per match. A bad match fails
-alone and the run ends 'failed'; a database outage or Ctrl-C stops the whole run.
+with every other writing command), one meta.pipeline_runs row per load, one transaction per match.
+A bad match fails alone and the run ends 'failed'; a database outage or Ctrl-C stops the whole run.
 """
 
 import hashlib
@@ -27,7 +27,7 @@ from goallens.extract import COMPETITIONS_FILE, landing_dir, match_files, matche
 
 logger = logging.getLogger(__name__)
 
-LOCK_KEY = 7_365_421  # arbitrary constant naming "load or transform" for pg_advisory_lock
+LOCK_KEY = 7_365_421  # arbitrary constant naming "a goallens command writes" for pg_advisory_lock
 STOP_RUN = (SAOperationalError, psycopg.OperationalError)  # database unusable: not a match error
 
 
@@ -378,13 +378,13 @@ INSERT_RUN = text("""
 
 @contextmanager
 def pipeline_lock(engine: Engine) -> Iterator[Connection]:
-    """Hold the advisory lock shared by load and transform; yield the connection holding it.
+    """Hold the advisory lock every writing command shares; yield the connection holding it.
 
-    Raises LoadLocked if another load or transform holds it.
+    Raises LoadLocked if another command holds it.
     """
     with engine.connect() as lock_conn:
         if not lock_conn.scalar(text("SELECT pg_try_advisory_lock(:key)"), {"key": LOCK_KEY}):
-            raise LoadLocked("another load or transform is running; try again when it has finished")
+            raise LoadLocked("another goallens command is running; try again when it has finished")
         try:
             yield lock_conn
         finally:
@@ -428,7 +428,7 @@ def _start_run(conn: Connection, settings: Settings, trigger: str) -> uuid.UUID:
 def run_load(settings: Settings, engine: Engine, trigger: str = "cli") -> dict:
     """Load the landed files for the configured scope; return the run's id, status and stats.
 
-    Raises LoadLocked if another load or transform holds the lock. Re-raises errors that stop
+    Raises LoadLocked if another command holds the lock. Re-raises errors that stop
     the run after marking it failed.
     """
     known = drift.load_known()
