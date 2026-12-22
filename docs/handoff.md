@@ -3,7 +3,7 @@
 Current state of the project for a new session. Rules for this file are in
 [CLAUDE.md](../CLAUDE.md#handoff-file).
 
-**Last updated:** 2026-12-22, before any M2 code was pushed
+**Last updated:** 2026-12-22, step 0 of M2 done; no dbt code yet
 
 ## Milestones
 
@@ -18,8 +18,9 @@ Current state of the project for a new session. Rules for this file are in
 
 ### Tasks
 
-- [ ] Step 0, own commit: load stats count rolled-back work. Add `files_registered`, `rejected` and
-  `drift` to the stats only after the commit
+- [x] Step 0, own commit: load stats counted rolled-back work. `_Run.transaction()` adds
+  `files_registered`, `rejected` and `drift` only after the commit. Proof:
+  `test_stats_count_only_committed_work` (fails on `69a2dff`, passes now; 50 tests)
 - [ ] dbt project, sources, seed, dependency group (`default-groups` must keep `dev`)
 - [ ] Staging models
 - [ ] Core models, `minutes_played`, `coverage_class`

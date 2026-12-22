@@ -224,6 +224,32 @@ def test_failure_mid_match_keeps_previous_version(clean_db, settings, root, monk
     assert raw_content(clean_db) == before
 
 
+def test_stats_count_only_committed_work(clean_db, settings, root, monkeypatch):
+    def change(events):
+        del events[3]["id"]  # a rejected record
+        events[4]["another_mystery"] = 1  # a drift row
+
+    edit_json(root / f"events/{M1}.json", change)
+    copy_events = load._copy_events
+
+    def fail_for_m1(conn, rows):
+        rows = list(rows)
+        if rows[0][1] == M1:
+            raise RuntimeError("disk full")
+        copy_events(conn, rows)
+
+    monkeypatch.setattr(load, "_copy_events", fail_for_m1)
+    result = run_load(settings, clean_db)
+    assert result["failed_matches"] == [{"match_id": M1, "error": "disk full"}]
+    counts = rows(
+        clean_db,
+        "SELECT (SELECT count(*) FROM meta.source_files), "
+        "(SELECT count(*) FROM meta.rejected_records), (SELECT count(*) FROM meta.schema_drift)",
+    )
+    assert counts == [(result["files_registered"], result["rejected"], result["drift"])]
+    assert counts == [(4, 0, 1)]  # competitions, matches, M2's two files; M2's unknown key
+
+
 def test_bad_match_fails_the_run_but_not_the_others(clean_db, settings, root, monkeypatch):
     events_path = root / f"events/{M1}.json"
     good = events_path.read_bytes()

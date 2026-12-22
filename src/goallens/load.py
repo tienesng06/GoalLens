@@ -9,7 +9,9 @@ import hashlib
 import json
 import logging
 import uuid
-from collections.abc import Iterable
+from collections import Counter
+from collections.abc import Iterable, Iterator
+from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -128,6 +130,16 @@ class _Run:
             "failed_matches": [],
             "stale_matches": [],
         }
+        self.pending: Counter[str] = Counter()
+
+    @contextmanager
+    def transaction(self) -> Iterator[Connection]:
+        """A transaction whose counters reach the run's stats only if it commits."""
+        self.pending = Counter()
+        with self.engine.begin() as conn:
+            yield conn
+        for key, count in self.pending.items():
+            self.stats[key] += count
 
     def register(
         self, conn: Connection, relative: str, data: bytes, entity: str, match_id: int | None = None
@@ -155,7 +167,7 @@ class _Run:
             },
         )
         if file_id is not None:
-            self.stats["files_registered"] += 1
+            self.pending["files_registered"] += 1
             return file_id, True
         existing = conn.scalar(
             text(
@@ -200,13 +212,13 @@ class _Run:
                     for path, change in changes
                 ],
             )
-        self.stats["rejected"] += len(rejects)
-        self.stats["drift"] += len(changes)
+        self.pending["rejected"] += len(rejects)
+        self.pending["drift"] += len(changes)
 
     def load(self) -> None:
         data, records = _read_list(self.root / COMPETITIONS_FILE)
         valid, rejects = check_competitions(records)
-        with self.engine.begin() as conn:
+        with self.transaction() as conn:
             file_id, new = self.register(conn, COMPETITIONS_FILE, data, "competitions")
             if new:
                 self.record(conn, file_id, "competitions", records, rejects)
@@ -230,7 +242,7 @@ class _Run:
         relative = matches_file(pair)
         data, records = _read_list(self.root / relative)
         valid, rejects = check_matches(records, pair)
-        with self.engine.begin() as conn:
+        with self.transaction() as conn:
             file_id, new = self.register(conn, relative, data, "matches")
             if new:
                 self.record(conn, file_id, "matches", records, rejects)
@@ -281,7 +293,7 @@ class _Run:
         if len(valid_lineups) != 2:
             raise LoadError(f"match {match_id} has {len(valid_lineups)} valid lineups, expected 2")
 
-        with self.engine.begin() as conn:
+        with self.transaction() as conn:
             events_id, new_events = self.register(conn, events_rel, events_data, "events", match_id)
             lineups_id, new_lineups = self.register(
                 conn, lineups_rel, lineups_data, "lineups", match_id
