@@ -3,7 +3,7 @@
 Current state of the project for a new session. Rules for this file are in
 [CLAUDE.md](../CLAUDE.md#handoff-file).
 
-**Last updated:** 2026-12-22, M2 reviewed at `5ff985d`; review fixes committed
+**Last updated:** 2026-12-22, M2 reviewed at `f6a199b`; M3 plan approved
 
 ## Milestones
 
@@ -12,11 +12,12 @@ Current state of the project for a new session. Rules for this file are in
 | M0 Foundation | Done | [00_foundation.md](modules/00_foundation.md), commit `46b0cc8` |
 | M1 Extract and raw layer | Done, reviewed | [01_extract_raw.md](modules/01_extract_raw.md), commit `6eb1b03`: 49 tests; 380 matches, 1,313,773 events, 9,908 shots; 988 shot goals + 38 own goals = 1,026 |
 | M2 Staging and core | Done, reviewed | [02_staging_core.md](modules/02_staging_core.md), plan [plans/m2.md](plans/m2.md). `make lint test`: 72 tests. `make transform` on PL 2015/16: 145 pass, 1 warn (the off-pitch corner goal); 760/760 scores reconcile; PL `full` |
-| M3 to M6 | Not started | SPEC §15 |
+| M3 Marts and dashboard v1 | In progress | Plan: [plans/m3.md](plans/m3.md) |
+| M4 to M6 | Not started | SPEC §15 |
 
 ## In progress
 
-Nothing. M3 starts after the owner's go-ahead.
+M3, in the order of [plans/m3.md](plans/m3.md) section 10. Done: nothing yet. Next: step 1.
 
 ## Known limits and open questions
 
@@ -29,6 +30,11 @@ Nothing. M3 starts after the owner's go-ahead.
   `dbt/goallens/target/`; the reviewer uses its own clone.
 - The `single_club` branch of `coverage_class` has no test: neither the fixtures nor PL reach it.
   Check it in M5 when Bundesliga 2015/16 is loaded.
+- SPEC §3.2 is not met until the owner supplies the StatsBomb logo (the media pack cannot be
+  downloaded by script). Do not take it from anywhere else.
+- `mart_league_table` ranks by points, goal difference, goals scored: the Premier League rule. Check
+  each league's own rule in M5 before comparing with its official table (La Liga and Serie A may use
+  head-to-head).
 - One pipeline run across all Airflow tasks: to be decided in M5.
 
 ## Check the state
