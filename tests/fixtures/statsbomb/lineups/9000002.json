@@ -1,0 +1,106 @@
+[
+ {
+  "team_id": 101,
+  "team_name": "Home FC",
+  "lineup": [
+   {
+    "player_id": 1001,
+    "player_name": "Home Keeper",
+    "player_nickname": null,
+    "jersey_number": 1,
+    "country": {
+     "id": 68,
+     "name": "England"
+    },
+    "cards": [],
+    "positions": [
+     {
+      "position_id": 1,
+      "position": "Goalkeeper",
+      "from": "00:00",
+      "to": null,
+      "from_period": 1,
+      "to_period": null,
+      "start_reason": "Starting XI",
+      "end_reason": "Final Whistle"
+     }
+    ]
+   },
+   {
+    "player_id": 1002,
+    "player_name": "Home Striker",
+    "player_nickname": null,
+    "jersey_number": 2,
+    "country": {
+     "id": 68,
+     "name": "England"
+    },
+    "cards": [],
+    "positions": [
+     {
+      "position_id": 23,
+      "position": "Center Forward",
+      "from": "00:00",
+      "to": null,
+      "from_period": 1,
+      "to_period": null,
+      "start_reason": "Starting XI",
+      "end_reason": "Final Whistle"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "team_id": 102,
+  "team_name": "Away FC",
+  "lineup": [
+   {
+    "player_id": 2001,
+    "player_name": "Away Keeper",
+    "player_nickname": null,
+    "jersey_number": 1,
+    "country": {
+     "id": 68,
+     "name": "England"
+    },
+    "cards": [],
+    "positions": [
+     {
+      "position_id": 1,
+      "position": "Goalkeeper",
+      "from": "00:00",
+      "to": null,
+      "from_period": 1,
+      "to_period": null,
+      "start_reason": "Starting XI",
+      "end_reason": "Final Whistle"
+     }
+    ]
+   },
+   {
+    "player_id": 2002,
+    "player_name": "Away Striker",
+    "player_nickname": null,
+    "jersey_number": 2,
+    "country": {
+     "id": 68,
+     "name": "England"
+    },
+    "cards": [],
+    "positions": [
+     {
+      "position_id": 23,
+      "position": "Center Forward",
+      "from": "00:00",
+      "to": null,
+      "from_period": 1,
+      "to_period": null,
+      "start_reason": "Starting XI",
+      "end_reason": "Final Whistle"
+     }
+    ]
+   }
+  ]
+ }
+]

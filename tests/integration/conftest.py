@@ -40,3 +40,16 @@ def engine(test_db_url, alembic_config):
     engine = make_engine(test_db_url)
     yield engine
     engine.dispose()
+
+
+RAW_AND_META_TABLES = (
+    "raw.events, raw.lineups, raw.matches, raw.competitions, meta.schema_drift, "
+    "meta.rejected_records, meta.source_files, meta.pipeline_runs"
+)
+
+
+@pytest.fixture
+def clean_db(engine):
+    with engine.begin() as conn:
+        conn.execute(text(f"TRUNCATE {RAW_AND_META_TABLES}"))
+    return engine

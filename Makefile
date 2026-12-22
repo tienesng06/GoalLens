@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := help
-.PHONY: help setup up down migrate lint format test
+.PHONY: help setup up down migrate extract load lint format test
 
 help: ## Show available commands
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "%-10s %s\n", $$1, $$2}'
@@ -19,6 +19,12 @@ down: ## Stop PostgreSQL (data is kept)
 
 migrate: .env ## Apply database migrations
 	uv run alembic upgrade head
+
+extract: .env ## Download the scope's StatsBomb files at the pinned commit
+	uv run goallens extract
+
+load: .env ## Load landed files into the raw layer
+	uv run goallens load
 
 lint: ## Check style and formatting
 	uv run ruff check .

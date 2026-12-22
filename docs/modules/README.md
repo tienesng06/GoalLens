@@ -7,6 +7,7 @@ và có test.
 | File | Nội dung | Trạng thái |
 |---|---|---|
 | [00_foundation.md](00_foundation.md) | Môi trường, PostgreSQL, cấu hình, migration, test, CI | Xong |
+| [01_extract_raw.md](01_extract_raw.md) | Tải dữ liệu theo commit, nạp raw theo trận, sổ sách run, drift | Xong |
 
 ## Cấu trúc chung của mỗi file
 

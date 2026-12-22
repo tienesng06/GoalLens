@@ -1,0 +1,138 @@
+[
+ {
+  "match_id": 9000001,
+  "match_date": "2015-08-08",
+  "kick_off": "15:00:00.000",
+  "competition": {
+   "competition_id": 2,
+   "country_name": "England",
+   "competition_name": "Premier League"
+  },
+  "season": {
+   "season_id": 27,
+   "season_name": "2015/2016"
+  },
+  "home_team": {
+   "home_team_id": 101,
+   "home_team_name": "Home FC",
+   "home_team_gender": "male",
+   "home_team_group": null,
+   "country": {
+    "id": 68,
+    "name": "England"
+   },
+   "managers": []
+  },
+  "away_team": {
+   "away_team_id": 102,
+   "away_team_name": "Away FC",
+   "away_team_gender": "male",
+   "away_team_group": null,
+   "country": {
+    "id": 68,
+    "name": "England"
+   },
+   "managers": []
+  },
+  "home_score": 2,
+  "away_score": 1,
+  "match_status": "available",
+  "match_status_360": "unscheduled",
+  "last_updated": "2020-08-31T20:40:28.969",
+  "last_updated_360": null,
+  "metadata": {
+   "data_version": "1.1.0",
+   "shot_fidelity_version": "2",
+   "xy_fidelity_version": "2"
+  },
+  "match_week": 1,
+  "competition_stage": {
+   "id": 1,
+   "name": "Regular Season"
+  },
+  "stadium": {
+   "id": 1,
+   "name": "Test Ground",
+   "country": {
+    "id": 68,
+    "name": "England"
+   }
+  },
+  "referee": {
+   "id": 1,
+   "name": "Test Referee",
+   "country": {
+    "id": 68,
+    "name": "England"
+   }
+  }
+ },
+ {
+  "match_id": 9000002,
+  "match_date": "2015-08-15",
+  "kick_off": "15:00:00.000",
+  "competition": {
+   "competition_id": 2,
+   "country_name": "England",
+   "competition_name": "Premier League"
+  },
+  "season": {
+   "season_id": 27,
+   "season_name": "2015/2016"
+  },
+  "home_team": {
+   "home_team_id": 101,
+   "home_team_name": "Home FC",
+   "home_team_gender": "male",
+   "home_team_group": null,
+   "country": {
+    "id": 68,
+    "name": "England"
+   },
+   "managers": []
+  },
+  "away_team": {
+   "away_team_id": 102,
+   "away_team_name": "Away FC",
+   "away_team_gender": "male",
+   "away_team_group": null,
+   "country": {
+    "id": 68,
+    "name": "England"
+   },
+   "managers": []
+  },
+  "home_score": 0,
+  "away_score": 0,
+  "match_status": "available",
+  "match_status_360": "unscheduled",
+  "last_updated": "2020-08-31T20:40:28.969",
+  "last_updated_360": null,
+  "metadata": {
+   "data_version": "1.1.0",
+   "shot_fidelity_version": "2",
+   "xy_fidelity_version": "2"
+  },
+  "match_week": 2,
+  "competition_stage": {
+   "id": 1,
+   "name": "Regular Season"
+  },
+  "stadium": {
+   "id": 1,
+   "name": "Test Ground",
+   "country": {
+    "id": 68,
+    "name": "England"
+   }
+  },
+  "referee": {
+   "id": 1,
+   "name": "Test Referee",
+   "country": {
+    "id": 68,
+    "name": "England"
+   }
+  }
+ }
+]

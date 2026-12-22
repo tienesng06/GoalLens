@@ -11,6 +11,9 @@ dependencies = [
     "sqlalchemy>=2.0",
 ]
 
+[project.scripts]
+goallens = "goallens.cli:main"
+
 [dependency-groups]
 dev = ["pre-commit>=4.0", "pytest>=8.3", "ruff>=0.9"]
 

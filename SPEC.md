@@ -258,7 +258,7 @@ StatsBomb open-data @ pinned commit SHA
 data/landing/<sha>/...json                          (git-ignored, immutable)
         │  load (Python): validate envelope, COPY, replace-by-match
         ▼
-raw.*        source JSONB + source_file_id + run_id                 ┐
+raw.*        source JSONB + source_file_id (run via raw.matches)    ┐
 meta.*       pipeline_runs, source_files, rejected_records,         │ owned by
              schema_drift, dq_results                               │ Alembic +
         │                                                           │ Python
@@ -323,28 +323,43 @@ Each decision gets a short record in `docs/decisions/` (context → decision →
 2. Download `competitions.json` and the selected `matches/<competition_id>/<season_id>.json` files.
 3. Build a **manifest** of required files: one `events/<match_id>.json` and one
    `lineups/<match_id>.json` per match.
-4. **Diff** the manifest against `meta.source_files` and `raw.matches`:
-   - skip a match when its `last_updated` and its files' SHA-256 are unchanged;
-   - otherwise download it.
-5. Write files under `data/landing/<sha>/...`. Never modify a landed file.
-6. Retry transient HTTP errors with exponential backoff; fail the run with an actionable message
-   after the retry budget.
+4. **Diff** each match record in the matches file against `raw.matches.payload`. File checksums
+   are unknown before downloading, so the record (which carries `last_updated`) decides:
+   - fetch events and lineups for a match that is new or whose record changed;
+   - skip it otherwise. `--full` fetches every match, for a source that changes events without
+     changing the match record; it matters only after changing the pinned commit.
+   Files at a commit SHA never change, so a file already landed for this commit is never fetched
+   again (this makes a rerun after a partial failure resume where it stopped).
+5. Write files under `data/landing/<sha>/...` atomically (temporary name, then rename). Never
+   modify a landed file.
+6. Retry transient errors (HTTP 429/5xx, connection errors, truncated bodies) with exponential
+   backoff; other HTTP errors fail at once. Failed files are listed and the command exits non-zero;
+   the other files still land. Extract reads the database but writes no rows.
 
 Rerunning with the same commit downloads and loads nothing — a fast, observable no-op.
 
 ### 6.2 Load
 
-1. Open a `meta.pipeline_runs` row (`status = running`).
+1. Take a PostgreSQL advisory lock (a second load exits at once). Mark runs left `running` by a
+   killed process as `failed` (`interrupted`). Open a `meta.pipeline_runs` row (`status = running`).
 2. Register each file in `meta.source_files` (path, commit SHA, SHA-256, size, entity, match_id).
+   A match is skipped when its record and both files' SHA-256 equal the loaded version.
+   `competitions.json` is always parsed; a row is updated only when its payload differs.
 3. Validate the **envelope** of each record (JSON parses, required ids present, expected types).
    Invalid records go to `meta.rejected_records` with a reason code. Content-level rules
    (coordinates, categories) are dbt tests, not loader logic.
 4. **Replace-by-match**, per match, in one transaction:
    `DELETE` the match's rows from `raw.events` and `raw.lineups`, bulk insert (`COPY`) the new rows,
    upsert the `raw.matches` row. Either the whole match is replaced or nothing changes.
+   A match with no valid event, or without exactly two valid lineups, fails and keeps its previous
+   version. A failed match does not stop the others, but the run ends `failed`; a database error or
+   Ctrl-C stops the whole run and marks it `failed`. Matches loaded earlier but absent from the
+   current matches file are reported in `stats.stale_matches`, never deleted.
 5. Run **schema-drift detection**: compare observed JSON key paths with a committed list of known
    paths per entity; record new or missing paths in `meta.schema_drift` (warning, not failure).
-6. Close the run with status and counts (files, matches, events, shots, rejected rows).
+6. Close the run with status and counts (files, matches, events, shots, rejected rows). Shots and
+   goals here are raw counts (`type.name = 'Shot'`, outcome `Goal`), shootouts included; the
+   semantic rules of §4.3 apply from M2.
 
 ### 6.3 Idempotency guarantees (tested)
 
@@ -356,7 +371,9 @@ Rerunning with the same commit downloads and loads nothing — a fast, observabl
 ### 6.4 Findings and proposals for M1
 
 Found by surveying 30 Premier League 2015/16 matches (104,115 events) before implementation.
-These are proposals: confirm or replace them when planning M1.
+All seven were accepted for M1, with the adjustments folded into §6.1, §6.2 and §7 (required
+paths are those present in every record of an entity; the list is `src/goallens/known_keys.json`,
+rebuilt with `goallens known-keys`).
 
 - **Most event keys are optional.** For example `location` is absent from some events,
   `shot.freeze_frame` from one of 772 shots, and `shot.key_pass_id` from about a quarter of them.
@@ -388,23 +405,34 @@ schema YAML, which are the source of truth.
 - **`pipeline_runs`** — `run_id` (UUID, PK), `trigger` (`cli`/`airflow`), `commit_sha`,
   `scope` (JSONB), `started_at`, `finished_at`, `status` (`running`/`success`/`failed`),
   `stats` (JSONB).
-- **`source_files`** — `source_file_id` (PK), `file_path`, `commit_sha`, `sha256`, `size_bytes`,
-  `entity`, `match_id` (nullable), `retrieved_at`, `loaded_run_id` (FK). Unique `(file_path, sha256)`.
+- **`source_files`** — `source_file_id` (PK), `file_path` (relative to `data/`, without the
+  commit), `commit_sha`, `sha256`, `size_bytes`, `entity`, `match_id` (nullable), `retrieved_at`,
+  `loaded_run_id` (FK). Unique `(file_path, sha256)`: one row per distinct content, so
+  `commit_sha` and `loaded_run_id` record the commit and run where that content was **first**
+  seen. The run that loaded the current version of a match is `raw.matches.run_id`.
 - **`rejected_records`** — `id`, `run_id`, `stage` (`extract`/`load`/`transform`),
   `source_file_id`, `record_key`, `reason_code`, `details` (JSONB), `created_at`.
 - **`schema_drift`** — `id`, `run_id`, `entity`, `key_path`, `change` (`new`/`missing`),
   `source_file_id`.
 - **`dq_results`** — `id`, `run_id`, `test_name`, `model`, `status`, `failures`, `executed_at`
-  (populated from dbt `run_results.json`).
+  (populated from dbt `run_results.json`). Created in M2, with the dbt build that fills it.
+
+`pipeline_runs` rows are written by `goallens load`; extract writes none (whether one Airflow run
+should span extract and load is decided in M5).
 
 ### 7.2 `raw` (Alembic; written by the loader)
 
 - **`competitions`** — PK `(competition_id, season_id)`, `payload` JSONB, `source_file_id`, `loaded_at`.
-- **`matches`** — PK `match_id`, `competition_id`, `season_id`, `last_updated`, `payload`,
-  `source_file_id`, `loaded_at`.
+- **`matches`** — PK `match_id`, `competition_id`, `season_id` (FK → `competitions`),
+  `last_updated` (`timestamp` without time zone: the source gives none), `payload`,
+  `source_file_id` (the matches file), `events_file_id`, `lineups_file_id`, `run_id`, `loaded_at`.
+  The file ids and `run_id` change in the same transaction as the match's events and lineups.
 - **`lineups`** — PK `(match_id, team_id)`, `payload`, `source_file_id`, `loaded_at`.
 - **`events`** — PK `event_id` (UUID), `match_id`, `event_index`, `payload`, `source_file_id`,
-  `loaded_at`. Unique `(match_id, event_index)`. Index on `match_id`.
+  `loaded_at`. Unique `(match_id, event_index)`; its index also serves lookups by `match_id`.
+
+Traceability: a raw event or lineup row reaches its file and commit through `source_file_id`, and
+its run through `raw.matches.run_id`. `competitions.json` is loaded whole (all rows), by upsert.
 
 ### 7.3 `staging` (dbt)
 
@@ -712,17 +740,12 @@ goallens/
 │   ├── cli.py                      # single entry point: goallens <command>
 │   ├── db/
 │   │   ├── engine.py
-│   │   ├── tables.py               # SQLAlchemy Core tables for meta/raw/ml
 │   │   └── repository.py           # read queries used by the dashboard
-│   ├── extract/
-│   │   ├── client.py               # HTTP + retries
-│   │   ├── manifest.py             # required files + diff
-│   │   └── landing.py              # write + checksum
-│   ├── load/
-│   │   ├── raw_loader.py           # replace-by-match, COPY
-│   │   ├── envelope.py             # record-level validation
-│   │   ├── drift.py
-│   │   └── runs.py                 # pipeline_runs bookkeeping
+│   ├── extract.py                  # landing paths, HTTP + retries, diff
+│   ├── load.py                     # run bookkeeping, lock, replace-by-match, COPY
+│   ├── envelope.py                 # record-level validation
+│   ├── drift.py                    # key paths, drift detection
+│   ├── known_keys.json             # committed list of known key paths
 │   ├── features/shot_features.py   # geometry + allowlist (shared by train/score/calculator)
 │   ├── training/
 │   │   ├── dataset.py
