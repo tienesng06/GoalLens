@@ -1,0 +1,19 @@
+version: 2
+
+sources:
+  - name: ml
+    description: Models and their predictions, written by goallens train and score (Alembic owns them).
+    schema: ml
+    tables:
+      - name: model_registry
+        description: One row per trained model; at most one is_active.
+      - name: shot_predictions
+        description: One row per in-game shot and scored model version.
+        columns:
+          - name: shot_id
+            description: >
+              Checked here instead of by a foreign key, which every rebuild of core would break.
+              goallens score deletes predictions of shots that no longer exist, for every version.
+            data_tests:
+              - relationships:
+                  arguments: {to: ref('fact_shots'), field: shot_id}

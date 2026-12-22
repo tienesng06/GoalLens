@@ -1,5 +1,5 @@
--- No shot, goal, xG or second is lost or counted twice between core and mart_player_season.
--- M4: xg then holds the model's xG; compare it with ml.shot_predictions instead.
+-- No shot, goal, xG or second is lost or counted twice between core (model xG: ml.shot_predictions)
+-- and mart_player_season.
 with mart as (
     select competition_id, season_id, sum(shots) as shots, sum(goals) as goals, sum(xg) as xg,
         sum(seconds_played) as seconds
@@ -9,8 +9,8 @@ with mart as (
 
 shots as (
     select m.competition_id, m.season_id, count(*) as shots,
-        count(*) filter (where s.is_goal) as goals, sum(s.statsbomb_xg) as xg
-    from {{ ref('fact_shots') }} as s
+        count(*) filter (where s.is_goal) as goals, sum(s.xg) as xg
+    from {{ expected_shot_xg() }} as s
     inner join {{ ref('dim_match') }} as m using (match_id)
     group by m.competition_id, m.season_id
 ),

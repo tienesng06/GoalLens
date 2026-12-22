@@ -1,7 +1,7 @@
 version: 2
 
-# xg, npxg, xg_for ... are the xG in use, whose source is mart_match_shots.xg_source: StatsBomb's own
-# xG until M4, then the active GoalLens model. No value is rounded here.
+# xg, npxg, xg_for ... are the xG in use, whose source is mart_match_shots.xg_source: the active
+# GoalLens model, or StatsBomb's own xG while no model is active. No value is rounded here.
 models:
   - name: mart_match_shots
     description: >
@@ -46,9 +46,17 @@ models:
               arguments: {min_value: 0, max_value: 1}
       - name: xg_source
         description: >
-          'statsbomb' (interim, M3) or, from M4, the active model's version. Dashboard labels are
-          built from this column.
+          The active model's version, or 'statsbomb' while no model is active; the same on every
+          row. Dashboard labels are built from this column.
         data_tests: [not_null]
+      - name: xg_method
+        description: >
+          How the shot got its xg: model; penalty_rate or baseline_rate (penalties, and shots without
+          a valid location: goal rates of the training set); statsbomb while no model is active.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments: {values: ['model', 'penalty_rate', 'baseline_rate', 'statsbomb']}
       - name: statsbomb_xg
         description: StatsBomb's own xG, kept as the benchmark.
 

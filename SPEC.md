@@ -512,12 +512,16 @@ Geometric features (distance, angle) are **not** computed in SQL. They are compu
 
 ### 7.6 `ml` (Alembic; written by Python)
 
-- **`model_registry`** — `model_version` (PK, e.g. `logreg-20261215-<hash>`), `model_type`,
+- **`model_registry`** — `model_version` (PK, `logreg-<hash>`, §10.7), `model_type`,
   `artifact_path`, `artifact_sha256`, `feature_list` (JSONB), `training_scope` (JSONB),
   `split` (JSONB: method, cutoffs, seed), `metrics` (JSONB), `package_versions` (JSONB),
-  `trained_at`, `is_active`. Partial unique index: at most one active model.
-- **`shot_predictions`** — PK `(shot_id, model_version)`, `model_version` FK → `model_registry`,
-  `predicted_xg` (CHECK `0 ≤ predicted_xg ≤ 1`), `scored_at`, `run_id`. Relationship to
+  `penalty_xg` and `baseline_xg` (goal rates of the training set, §10.4), `trained_at`, `is_active`.
+  Partial unique index: at most one active model.
+- **`shot_predictions`** — one row per shot of `core.fact_shots` and scored version. PK
+  `(shot_id, model_version)`, `model_version` FK → `model_registry`, `predicted_xg`
+  (`numeric(7,6)`, so totals are exact; CHECK `0 ≤ predicted_xg ≤ 1`), `method`
+  (`model`/`penalty_rate`/`baseline_rate`), `run_id` (the load core was built from),
+  `core_invocation_id` (the core build that was scored), `scored_at`. Relationship to
   `core.fact_shots` enforced by a dbt test (§5.3).
 
 ### 7.7 `marts` (dbt)
@@ -535,8 +539,10 @@ Geometric features (distance, angle) are **not** computed in SQL. They are compu
 
 Definitions:
 - **xG in use.** `xg` and every column built on it hold the xG named by
-  `mart_match_shots.xg_source`: `statsbomb` until M4, then the active `model_version`. Only
-  `mart_match_shots` defines it. `statsbomb_xg` stays as the benchmark.
+  `mart_match_shots.xg_source`: the active `model_version`, or `statsbomb` while no model is active.
+  The two are never mixed: a shot without a prediction fails the build. `xg_method` says how each
+  shot got its value (`model`, `penalty_rate`, `baseline_rate`, `statsbomb`). Only `mart_match_shots`
+  defines xG. `statsbomb_xg` stays as the benchmark.
 - **Own goals** count in `goals` (the official score) but have no xG, so `goals_minus_xg` compares
   xG with goals from shots only. For a club, `goals_against_minus_xga` does the same in defence,
   where a **positive value is bad**.
@@ -691,7 +697,9 @@ Each experiment feature is added one at a time and kept only if it improves vali
 ### 10.4 Penalties
 
 In-game penalties are excluded from training. They receive a constant xG equal to the
-training-set penalty conversion rate, recorded in the registry metadata. The dashboard shows xG
+training-set penalty conversion rate, recorded in the registry (`penalty_xg`). A shot without a valid
+location has no usable features either, so it gets the training-set goal rate, Model 0
+(`baseline_xg`). The dashboard shows xG
 and **npxG** (non-penalty xG) separately.
 
 ### 10.5 Split

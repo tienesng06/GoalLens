@@ -1,9 +1,8 @@
 -- SPEC §8.1 season totals, against core so the marts cannot agree only with themselves.
 -- 1) Every club row equals its goals in dim_match, its own goals in fact_own_goals, and its xG and
---    set pieces in fact_shots, for and against, home and away.
+--    set pieces in fact_shots (model xG: in ml.shot_predictions), for and against, home and away.
 -- 2) In a full season, goals for = goals against and xG for = xG against. A single_club season
 --    has one club, so only check 1 applies.
--- M4: the xG columns then hold the model's xG; compare them with ml.shot_predictions instead.
 {% set columns = ['goals_for', 'goals_against', 'own_goals_for', 'own_goals_against', 'xg_for',
     'xg_against', 'home_xg_for', 'home_xg_against', 'away_xg_for', 'away_xg_against',
     'set_piece_shots_for', 'set_piece_shots_against', 'set_piece_goals_for',
@@ -40,14 +39,14 @@ expected as (
             {%- for side, team in [('for', '='), ('against', '<>')] %}
             {%- set set_piece = "team_id " ~ team ~ " s.team_id and not is_penalty"
                 ~ " and play_pattern in ('From Corner', 'From Free Kick')" %}
-            coalesce(sum(statsbomb_xg) filter (where team_id {{ team }} s.team_id), 0)
+            coalesce(sum(xg) filter (where team_id {{ team }} s.team_id), 0)
                 as xg_{{ side }},
             count(*) filter (where {{ set_piece }}) as set_piece_shots_{{ side }},
             count(*) filter (where is_goal and {{ set_piece }}) as set_piece_goals_{{ side }},
-            coalesce(sum(statsbomb_xg) filter (where {{ set_piece }}), 0)
+            coalesce(sum(xg) filter (where {{ set_piece }}), 0)
                 as set_piece_xg_{{ side }}{{ ',' if not loop.last }}
             {%- endfor %}
-        from {{ ref('fact_shots') }}
+        from {{ expected_shot_xg() }} as shots
         where match_id = s.match_id
     ) as x
     cross join lateral (
