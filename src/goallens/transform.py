@@ -46,6 +46,15 @@ LATEST_CORE = text("""
     GROUP BY d.run_id, d.invocation_id
 """)
 
+# The active model, and whether all its predictions were made from the given core build; NULL when
+# it has none. A few missing ones are left to the dbt test, which names the shots.
+ACTIVE_SCORES = text("""
+    SELECT r.model_version, bool_and(p.core_invocation_id = :invocation_id) AS current
+    FROM ml.model_registry AS r
+    LEFT JOIN ml.shot_predictions AS p USING (model_version)
+    WHERE r.is_active GROUP BY r.model_version
+""")
+
 TESTS = ("test", "unit_test")
 
 INSERT_RESULT = text("""
@@ -190,9 +199,16 @@ def run_marts(settings: Settings, engine: Engine) -> int:
     """Build and test the marts; return dbt's exit code.
 
     The rows get the core build's run_id: the marts show that load's data, even if a newer load has
-    not been transformed yet. Raises TransformError unless the latest core build passed.
+    not been transformed yet. Raises TransformError unless the latest core build passed and the
+    active model, if any, has scored it.
     """
     with pipeline_lock(engine) as lock_conn:
         core = passed_core_build(lock_conn)
+        active = lock_conn.execute(ACTIVE_SCORES, {"invocation_id": core.invocation_id})
+        if (scores := active.one_or_none()) and not scores.current:
+            raise TransformError(
+                f"the active model {scores.model_version} has not scored the latest transform; "
+                "run make score first"
+            )
         lock_conn.commit()
         return _build(settings, engine, core.run_id, "marts")

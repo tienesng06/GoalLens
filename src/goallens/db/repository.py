@@ -21,9 +21,14 @@ def _read(engine: Engine, sql: str, **params: object) -> pd.DataFrame:
 
 
 def data_version(engine: Engine) -> tuple:
-    """Changes after every build, failed ones included, and every load. The cache key."""
+    """The cache key. Changes after every build, failed ones included, every load, and every train,
+    evaluate and activate."""
     sql = """
-        SELECT (SELECT max(id) FROM meta.dq_results), run_id::text, status
+        SELECT (SELECT max(id) FROM meta.dq_results), run_id::text, status,
+            (SELECT max(trained_at) FROM ml.model_registry),
+            (SELECT sum(jsonb_array_length(metrics -> 'test' -> 'evaluations'))
+                FROM ml.model_registry),
+            (SELECT model_version FROM ml.model_registry WHERE is_active)
         FROM (SELECT 1) AS one
         LEFT JOIN (
             SELECT run_id, status FROM meta.pipeline_runs ORDER BY started_at DESC LIMIT 1

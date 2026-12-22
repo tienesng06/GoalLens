@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := help
-.PHONY: help setup up down migrate extract load transform marts dbt-docs app lint format test
+.PHONY: help setup up down migrate extract load transform score marts pipeline train dbt-docs app lint format test
 
 help: ## Show available commands
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "%-10s %s\n", $$1, $$2}'
@@ -29,8 +29,21 @@ load: .env ## Load landed files into the raw layer
 transform: .env ## Build and test staging, core and features; record results in meta.dq_results
 	uv run goallens transform
 
-marts: .env ## Build and test the marts (after transform)
+score: .env ## Score every shot with the active model (after transform)
+	uv run goallens score
+
+marts: .env ## Build and test the marts (after score)
 	uv run goallens marts
+
+pipeline: ## Extract, load, transform, score and marts, stopping at the first failure
+	$(MAKE) extract
+	$(MAKE) load
+	$(MAKE) transform
+	$(MAKE) score
+	$(MAKE) marts
+
+train: .env ## Train a model and register it, inactive
+	uv run goallens train
 
 dbt-docs: .env ## Generate the dbt docs and serve them on http://localhost:8080
 	cd dbt/goallens && uv run --env-file ../../.env dbt docs generate --profiles-dir .

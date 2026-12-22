@@ -19,7 +19,7 @@ SOURCE_URL = "https://github.com/statsbomb/open-data"
 BLUE, INK, GREY, GRID = "#257de0", "#191919", "#666666", "#c2c2c2"
 
 # The commands that bring the marts up to date after a load.
-BUILD = "make transform marts"
+BUILD = "make transform score marts"
 
 UNAVAILABLE = {
     "single_club": "chỉ có các trận của một câu lạc bộ",

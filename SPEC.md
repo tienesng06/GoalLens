@@ -636,7 +636,8 @@ start_run
   → load_raw           (replace-by-match, drift detection)
   → transform          (goallens transform: dbt build of staging, core, features + their
                         tests; results recorded in meta.dq_results even when it fails)
-  → score_shots        (active model → ml.shot_predictions; skip if no active model)
+  → score_shots        (goallens score: active model → ml.shot_predictions; without an active model
+                        it only deletes predictions of shots that no longer exist)
   → build_marts        (goallens marts: dbt build of the marts + every test on marts or ml)
   → finish_run
 ```
@@ -646,11 +647,14 @@ start_run
 Manual trigger only:
 
 ```text
-build_training_set → split → train_baseline → train_logreg → evaluate → register (inactive)
+train                (goallens train: split, fit on the training partition, validation metrics,
+                      register inactive)
+  → evaluate         (goallens model evaluate <version>: the only step that reads the test set)
 ```
 
-Activating a model is a deliberate human step: `goallens model activate <version>`. The next
-pipeline run then re-scores with it.
+Activating a model is a deliberate human step: `goallens model activate <version>`, possible only
+after its evaluation. The marts then need `make score marts` (or the next pipeline run). Load,
+transform, score, marts, train, experiment, evaluate and activate share one advisory lock.
 
 ---
 
@@ -666,9 +670,12 @@ One non-penalty, non-shootout shot. Target `is_goal` per §4.3.
 ### 10.2 Models
 
 - **Model 0 — Baseline:** constant probability = training-set goal rate.
-- **Model 1 — Logistic Regression (required):** scikit-learn `Pipeline` with numeric
-  imputation/scaling and categorical imputation/one-hot encoding (`handle_unknown='ignore'`),
-  fitted on training data only.
+- **Model 1 — Logistic Regression (required):** scikit-learn `Pipeline` with numeric scaling and
+  categorical one-hot encoding (`handle_unknown='ignore'`), fitted on training data only. Numeric
+  inputs cannot be missing (tested), so nothing is imputed; a missing category becomes `'unknown'`.
+  L2 penalty with `alpha = 1`, no class weights, no calibrator. The solver is `newton-cholesky` with
+  `tol = 1e-8`, and a fit that does not converge is an error: total xG on the training set then
+  equals its goals, and other machines get the same coefficients.
 - **External benchmark:** `statsbomb_xg` evaluated on the same test shots. Not a model to beat at
   any cost — a reference for interpreting results.
 - **Model 2 — Gradient boosting:** future (§17), after Model 1 is correct.
@@ -689,10 +696,13 @@ it.
 | `first_time` | v1 | staging, absent → false | Yes | Same |
 | `one_on_one` | experiment | staging, absent → false | Analyst-annotated situation | Compare with/without |
 | `technique` | experiment | staging | Yes | `'unknown'` |
-| `assist_type` | experiment | features (SQL) | Yes — the pass precedes the shot | `'none'` |
+| `assist_type` | experiment | features (SQL) | Yes — the pass precedes the shot. `pass.goal_assist` is post-shot and never read | `'none'` |
 | `score_diff_before_shot` | experiment | features (SQL window) | Yes — only earlier events | 0 at kick-off |
 
-Each experiment feature is added one at a time and kept only if it improves validation log loss.
+Each experiment feature is added to the set kept so far, in the order of the table, and kept only if
+the one-sided 95% lower bound of the validation log loss reduction is above 0 (2,000 bootstrap
+resamples of whole matches). The rule is fixed before the first run; `reports/experiments.md`
+records the rejected ones too.
 
 ### 10.4 Penalties
 
@@ -705,12 +715,17 @@ and **npxG** (non-penalty xG) separately.
 ### 10.5 Split
 
 - Chronological by `match_date`. All shots of a match fall in one partition.
-- Phase 1: roughly the first 70% of matches for training, the next 15% for validation and the last
-  15% for test. Exact cutoff dates are stored in `model_registry.split`.
+- Phase 1: training ends on the first date that completes 70% of the matches, validation on the
+  first that completes 85%; the rest is test. No date is divided. Cutoffs are stored in
+  `model_registry.split`.
 - The test partition is used once, for final evaluation. Tuning, feature selection and any
-  calibration use training/validation only.
+  calibration use training/validation only: experiments and training read through a query that stops
+  at the validation cutoff. `goallens model evaluate` refuses a version if any of its test matches
+  was in the test set of another; `--reopen-test` overrides that and is recorded in the registry and
+  the report, as is the git commit of the code (`src/` and `dbt/` must have no uncommitted change).
+- The evaluated artifact is the one used: no refit on training + validation.
 - Report shots, goals and goal rate per partition.
-- If practical: rolling-origin evaluation to show stability across the season.
+- Rolling-origin evaluation to show stability across the season: optional, not done in M4.
 - Phase 2: add a leave-one-league-out check for generalisation across competitions.
 - Seed: `RANDOM_SEED` from config, recorded in the registry.
 
@@ -724,8 +739,17 @@ all.
 
 - Artifact saved with joblib under `MODEL_DIR`, with its SHA-256 recorded in `ml.model_registry`
   alongside feature list, scope, split, metrics and package versions.
-- The predictor refuses to load an artifact whose checksum or feature list does not match its
-  registry entry.
+- The predictor refuses to load an artifact whose checksum, feature list or scikit-learn version
+  does not match its registry entry. The checksum is verified before the file is unpickled.
+- `model_version` is `logreg-` + a hash of everything that decides the model: the raw input rows,
+  targets, training penalties, feature list, parameters, cutoffs, scope, seed, package versions and
+  `FEATURE_CODE_VERSION`. Computed distances and angles are left out: their last bit differs between
+  CPUs.
+- **Reproducible** means: training again on the same machine gives the same version and the same
+  SHA-256; on another machine, the same version and the same metrics within 1e-6. If an artifact is
+  lost, `goallens train` restores it. When its bytes differ from the registered checksum, the
+  coefficients and the training log loss must agree with the registry within 1e-6; then the new
+  checksum is stored and logged, otherwise the artifact is refused.
 
 ---
 
@@ -786,8 +810,9 @@ Club and league pages state that goals − xG over one season mixes finishing, g
 chance, and does not by itself prove quality or luck.
 
 UX requirements: handle database and model errors; useful empty-state messages; explicit units and
-definitions; cache reads keyed by the latest `meta.dq_results.id` and the latest load run, so caches
-refresh after every load and every build (a build creates no run). Every page warns when the latest
+definitions; cache reads keyed by the latest `meta.dq_results.id`, the latest load run and the state of the model
+registry, so caches
+refresh after every load, build, training, evaluation and activation. Every page warns when the latest
 build of either step (core, marts) failed, saying which tables were replaced and which kept, when the
 marts are older than core, and when a successful load is newer than the latest build.
 
@@ -823,17 +848,17 @@ goallens/
 │   ├── envelope.py                 # record-level validation
 │   ├── drift.py                    # key paths, drift detection
 │   ├── known_keys.json             # committed list of known key paths
-│   ├── features/shot_features.py   # geometry + allowlist (shared by train/score/calculator)
-│   ├── training/
-│   │   ├── dataset.py
-│   │   ├── split.py
-│   │   ├── train.py
-│   │   ├── evaluate.py
-│   │   └── metrics.py
-│   ├── inference/
-│   │   ├── predictor.py
-│   │   └── batch_score.py
-│   └── registry/model_registry.py
+│   ├── transform.py                # the two dbt builds and their results
+│   └── ml/                         # needs the "ml" dependency group
+│       ├── shot_features.py        # geometry + allowlist (shared by train and score)
+│       ├── dataset.py              # queries, split by date
+│       ├── train.py                # pipeline, model version
+│       ├── experiment.py           # which optional features to keep
+│       ├── metrics.py
+│       ├── evaluate.py             # the only code that reads the test set
+│       ├── report.py               # reports/evaluation.md
+│       ├── registry.py             # registry entries and artifacts, activate
+│       └── score.py                # batch scoring
 ├── dbt/goallens/
 │   ├── dbt_project.yml
 │   ├── profiles.yml                # reads env vars only
@@ -851,7 +876,7 @@ goallens/
 ├── scripts/fetch_official_table.py # run by hand: official league table → dbt seed
 ├── data/landing/                   # git-ignored
 ├── models/                         # git-ignored artifacts
-├── reports/{figures/,evaluation.md}
+├── reports/{figures/,experiments.md,evaluation.md}
 ├── notebooks/01_exploratory_analysis.ipynb
 └── tests/
     ├── fixtures/                   # synthetic StatsBomb-shaped JSON
@@ -899,7 +924,10 @@ make dbt-docs      # dbt docs generate and serve (lineage)
 make score         # goallens score
 make marts         # goallens marts: dbt build of the marts; they need the scores
 make pipeline      # all of the above, in order
-make train         # goallens train  (registers an inactive model)
+make train         # goallens train (registers an inactive model)
+goallens model experiment              # try the optional features on validation
+goallens model evaluate <version>      # test metrics, once
+goallens model activate <version>      # then make score marts
 make app           # streamlit run app/streamlit_app.py
 make test          # pytest, including dbt build on fixtures in the <db>_test database
 make airflow-up    # docker compose --profile airflow up -d

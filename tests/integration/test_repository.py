@@ -165,6 +165,6 @@ def test_club_and_league_queries_in_a_full_season(full_season, engine):
     assert len(repository.league_seasons(engine)) == 1
 
 
-def test_the_pipeline_does_not_import_pandas():
-    code = "import sys, goallens.cli; sys.exit('pandas' in sys.modules)"
+def test_extract_and_load_need_neither_pandas_nor_scikit_learn():
+    code = "import sys, goallens.cli; sys.exit('pandas' in sys.modules or 'sklearn' in sys.modules)"
     assert subprocess.run([sys.executable, "-c", code], check=False).returncode == 0
