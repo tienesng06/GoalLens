@@ -113,7 +113,7 @@ không thể dùng làm test. Thay vào đó, các test kiểm tra những tính
 |---|---|
 | `assert_max_eleven_on_pitch` | Không đội nào có quá 11 người trên sân |
 | `assert_pitch_changes_alternate` | Mốc của mỗi cầu thủ xen kẽ vào, rời, vào… bắt đầu bằng vào |
-| `assert_full_teams_play_eleven_times_duration` | Đội không bị đuổi người, không Player Off: tổng = 11 × thời lượng (599/760 đội-trận) |
+| `assert_full_teams_play_eleven_times_duration` | Đội không bị đuổi người, không Player Off: tổng giây trên sân = đúng 11 × thời lượng (599/760 đội-trận). Cộng từ `match_seconds` chưa làm tròn, so sánh tuyệt đối: lệch 1 giây ở một cầu thủ là fail |
 | `assert_appeared_matches_lineup` | Phút > 0 khi và chỉ khi lineups có positions. Hai nguồn độc lập |
 | `fact_player_appearances_minutes_within_match` | 0 ≤ phút ≤ thời lượng trận |
 | pytest trên fixture | So với số tính tay: thẻ đỏ, ra rồi vào lại, thẻ cho người đã bị thay, thẻ cho dự bị |
@@ -163,7 +163,9 @@ các model phía sau bị bỏ qua, nhưng bản core cũ của chính model đ�
 - Chạy transform hai lần: checksum của cả 10 bảng core giống hệt.
 - Thời lượng trận: 93,02–103,38 phút, trung bình 96,41. Hiệp 1 trung bình 47,05, hiệp 2 trung bình
   49,36.
-- 56 đội-trận có người bị đuổi, mất tổng cộng 1.988,1 phút-cầu thủ.
+- 59 cầu thủ bị đuổi (56 đội-trận) mất 1.978,6 phút. Tổng phút thiếu của 56 đội-trận đó là
+  1.988,1, lớn hơn 9,5 phút vì gồm cả lúc cầu thủ khác tạm rời sân (Player Off rồi Player On).
+  Nguyên mẫu trong kế hoạch ghi 1.979, khớp với con số thứ nhất.
 - Thời gian (máy cá nhân, 4 thread): `goallens transform` khoảng 20 s. Riêng `dbt build`: 17,7–17,9
   s với `int_*` là view, 14,9–15,6 s nếu đổi sang table (3 lần mỗi cách). Chênh 2,5 s nên giữ view.
   Node chậm nhất là `fact_events` (khoảng 11 s).

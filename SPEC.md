@@ -551,7 +551,7 @@ one implementation.
 | Relationships | shots → matches, teams, players; predictions → shots; appearances → players |
 | Accepted values | shot outcome, shot type, body part, play pattern, period ∈ {1,2,3,4} for `fact_shots` |
 | Ranges | `0 ≤ x ≤ 120`, `0 ≤ y ≤ 80` where `has_valid_location` (a `warn` test counts the rows outside); `0 ≤ statsbomb_xg ≤ 1`; `0 ≤ minutes_played ≤` match duration |
-| Minutes | at most 11 players on the pitch; on/off changes alternate; teams without dismissal or Player Off total 11 × duration; minutes > 0 iff the lineup has a position spell |
+| Minutes | at most 11 players on the pitch; on/off changes alternate; teams without dismissal or Player Off total exactly 11 × duration in unrounded seconds; minutes > 0 iff the lineup has a position spell |
 | Reconciliation | match score = shot goals + own goals (§4.3) |
 | Volume | each loaded match has > 0 events and a plausible shot count (warn outside 5–60) |
 | Season totals | in each `full` league, summed goals for = goals against and summed xG for = xG against; each club's points derive from its match results |

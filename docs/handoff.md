@@ -3,7 +3,7 @@
 Current state of the project for a new session. Rules for this file are in
 [CLAUDE.md](../CLAUDE.md#handoff-file).
 
-**Last updated:** 2026-12-22, M2 finished by the builder; waiting for review
+**Last updated:** 2026-12-22, M2 reviewed at `5ff985d`; review fixes committed
 
 ## Milestones
 
@@ -11,12 +11,12 @@ Current state of the project for a new session. Rules for this file are in
 |---|---|---|
 | M0 Foundation | Done | [00_foundation.md](modules/00_foundation.md), commit `46b0cc8` |
 | M1 Extract and raw layer | Done, reviewed | [01_extract_raw.md](modules/01_extract_raw.md), commit `6eb1b03`: 49 tests; 380 matches, 1,313,773 events, 9,908 shots; 988 shot goals + 38 own goals = 1,026 |
-| M2 Staging and core | Done, not reviewed | [02_staging_core.md](modules/02_staging_core.md), plan [plans/m2.md](plans/m2.md). `make lint test`: 72 tests. `make transform` on PL 2015/16: 145 pass, 1 warn (the off-pitch corner goal); 760/760 scores reconcile; PL `full` |
+| M2 Staging and core | Done, reviewed | [02_staging_core.md](modules/02_staging_core.md), plan [plans/m2.md](plans/m2.md). `make lint test`: 72 tests. `make transform` on PL 2015/16: 145 pass, 1 warn (the off-pitch corner goal); 760/760 scores reconcile; PL `full` |
 | M3 to M6 | Not started | SPEC §15 |
 
 ## In progress
 
-Nothing. M3 starts after the M2 review and the owner's go-ahead.
+Nothing. M3 starts after the owner's go-ahead.
 
 ## Known limits and open questions
 
@@ -27,9 +27,8 @@ Nothing. M3 starts after the M2 review and the owner's go-ahead.
   Airflow image (`shortcut:` comment).
 - Running `make test` and `make transform` at the same time in one checkout shares
   `dbt/goallens/target/`; the reviewer uses its own clone.
-- Player-minutes lost by sent-off teams measure 1,988.1; the plan's prototype said 1,979. The
-  prototype code is not in the repository, so the 9.1-minute gap is unexplained. Hand calculations
-  and the 11 × duration test agree with the tables.
+- The `single_club` branch of `coverage_class` has no test: neither the fixtures nor PL reach it.
+  Check it in M5 when Bundesliga 2015/16 is loaded.
 - One pipeline run across all Airflow tasks: to be decided in M5.
 
 ## Check the state
