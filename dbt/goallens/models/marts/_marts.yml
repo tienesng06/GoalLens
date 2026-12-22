@@ -295,6 +295,9 @@ unit_tests:
         5,5,2,-3
 
   - name: league_season_leaves_out_single_club_seasons
+    description: >
+      The single_club season has home matches only, so its home_advantage would divide by 0.
+      dbt computes only the columns listed under expect: keep home_advantage there.
     model: mart_league_season
     given:
       - input: ref('dim_competition_season')
@@ -310,7 +313,7 @@ unit_tests:
           - {competition_id: 1, season_id: 1, team_id: 1, points: 3, home_points: 3,
              home_matches: 1, away_points: 0, away_matches: 1}
           - {competition_id: 2, season_id: 1, team_id: 2, points: 3, home_points: 3,
-             home_matches: 1, away_points: 0, away_matches: 1}
+             home_matches: 1, away_points: 0, away_matches: 0}
     expect:
       rows:
-        - {competition_id: 1, season_id: 1, matches: 1, points_spread: 0}
+        - {competition_id: 1, season_id: 1, matches: 1, points_spread: 0, home_advantage: "3.00000000000000000000"}

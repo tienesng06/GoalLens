@@ -1,6 +1,13 @@
 -- One row per full competition-season: averages per match (both teams together), home advantage
 -- and how far apart the clubs finished.
-with matches as (
+with full_seasons as (
+    -- Filtered before the sums: a single_club season can have no home or no away match.
+    select competition_id, season_id, competition_name, season_name
+    from {{ ref('dim_competition_season') }}
+    where coverage_class = 'full'
+),
+
+matches as (
     select
         competition_id,
         season_id,
@@ -13,6 +20,7 @@ with matches as (
         avg((points = 1)::int) as draw_rate,
         avg((points = 0)::int) as away_win_rate
     from {{ ref('mart_match_summary') }}
+    inner join full_seasons using (competition_id, season_id)
     where is_home
     group by competition_id, season_id
 ),
@@ -26,6 +34,7 @@ clubs as (
         max(points) - min(points) as points_spread,
         stddev_pop(points) as points_stddev
     from {{ ref('mart_club_season') }}
+    inner join full_seasons using (competition_id, season_id)
     group by competition_id, season_id
 )
 
@@ -49,5 +58,4 @@ select
     b.points_stddev
 from matches as m
 inner join clubs as b using (competition_id, season_id)
-inner join {{ ref('dim_competition_season') }} as c using (competition_id, season_id)
-where c.coverage_class = 'full'
+inner join full_seasons as c using (competition_id, season_id)

@@ -35,6 +35,22 @@ def test_match_summary_counts_own_goals_in_the_score_but_not_in_xg(built, engine
     ]
 
 
+def test_match_summary_against_columns_are_the_opponents(built, engine):
+    """The own goal favours Home in match 1; the set-piece goal is Home's in match 2."""
+    found = rows(
+        engine,
+        "SELECT match_id, team_id, own_goals_for, own_goals_against, set_piece_shots_against, "
+        "set_piece_goals_against, set_piece_xg_against "
+        "FROM marts.mart_match_summary ORDER BY 1, 2",
+    )
+    assert found == [
+        (M1, HOME, 1, 0, 1, 0, D("0.07")),
+        (M1, AWAY, 0, 1, 0, 0, 0),
+        (M2, HOME, 0, 0, 0, 0, 0),
+        (M2, AWAY, 0, 0, 1, 1, D("0.02")),
+    ]
+
+
 def test_match_shots_situation_and_opponent(built, engine):
     found = rows(
         engine,
@@ -85,6 +101,24 @@ def test_a_player_of_two_teams_has_a_row_and_shots_per_team(built, engine):
     assert found == [(HOME, 2130, 1, D("0.05"), 2), (AWAY, 780, 0, 0, 2)]
 
 
+def test_player_season_starts_and_penalty_goals(built, engine):
+    """1007 starts twice; 2016 comes on twice; 2013 scores the penalty, 2012 from open play."""
+    found = rows(
+        engine,
+        "SELECT player_id, team_id, appearances, starts, goals, np_goals, penalty_goals "
+        "FROM marts.mart_player_season WHERE player_id IN (1007, 2012, 2013, 2016) ORDER BY 1, 2",
+    )
+    assert [row for row in found if row[0] == 2016] == [
+        (2016, HOME, 1, 0, 0, 0, 0),
+        (2016, AWAY, 1, 0, 0, 0, 0),
+    ]
+    assert {(row[0], *row[3:]) for row in found if row[0] != 2016} == {
+        (1007, 2, 1, 1, 0),
+        (2012, 0, 1, 1, 0),
+        (2013, 0, 1, 0, 1),
+    }
+
+
 def test_unused_substitutes_have_no_player_season(built, engine):
     assert rows(
         engine, "SELECT count(*), min(seconds_played) > 0 FROM marts.mart_player_season"
@@ -122,6 +156,19 @@ def test_club_season_compares_xg_with_goals_from_shots_only(full_season, engine)
     assert found == [
         (HOME, 3, 1, D("1.48"), D("0.84"), D("0.52"), 1, D("0.02"), 2, 0),
         (AWAY, 2, 0, D("0.84"), D("1.48"), D("0.38"), 0, D("0.07"), 0, 1),
+    ]
+
+
+def test_club_season_splits_xg_by_venue(full_season, engine):
+    """Home FC plays both matches at home."""
+    found = rows(
+        engine,
+        "SELECT team_id, home_xg_for, home_xg_against, away_xg_for, away_xg_against "
+        "FROM marts.mart_club_season ORDER BY team_id",
+    )
+    assert found == [
+        (HOME, D("0.52"), D("1.16"), 0, 0),
+        (AWAY, 0, 0, D("1.16"), D("0.52")),
     ]
 
 
