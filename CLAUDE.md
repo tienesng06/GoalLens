@@ -5,9 +5,9 @@ first, football analytics second. [SPEC.md](SPEC.md) is the reference for design
 
 ## How we work
 
-- Code is written here, in Claude Code. A separate claude.ai session reads this repository and
-  turns it into HTML artifacts that the owner studies to understand the project. Clear code and
-  accurate module documents matter as much as working features.
+- Two sessions work on this repository: a builder and a reviewer (see Session roles). The reviewer
+  also turns the code into HTML artifacts that the owner studies to understand the project. Clear
+  code and accurate module documents matter as much as working features.
 - Work on one milestone at a time, in the order of SPEC §15. Stop at the end of each one and
   report; do not start the next without a go-ahead.
 - If the spec is wrong or impractical, say so and propose a change before deviating. Update
@@ -15,6 +15,47 @@ first, football analytics second. [SPEC.md](SPEC.md) is the reference for design
 - PostgreSQL, dbt, Airflow and Streamlit are fixed choices.
 - Reply to the owner in Vietnamese. Code, comments, commits, README and SPEC are in English.
   `docs/modules/` is in Vietnamese.
+
+## Session roles
+
+A session is the **builder** unless the owner says it is the reviewer.
+
+- **Builder:** plans, writes code, tests and documents, commits and pushes. Follows the milestone
+  checklist.
+- **Reviewer:** reviews plans before they are approved. Reviews pushed commits only, never
+  uncommitted work. Reruns tests and key numbers independently instead of trusting the report, and
+  states which commit was reviewed. Then creates the study artifact in Vietnamese, with code
+  excerpts taken from that commit. Does not change application code; it reports findings, and the
+  builder fixes them.
+- The two never share a working directory or a database. A reviewer on the same machine uses its own
+  clone or worktree, with a different `COMPOSE_PROJECT_NAME` and `POSTGRES_PORT`, because the tests
+  drop and recreate the `<db>_test` database.
+
+## When to start a new conversation
+
+Long conversations cost more tokens, and details from early on get lost or misremembered. The
+repository is the memory, not the chat.
+
+Start a new conversation:
+- at the start of every milestone;
+- when the task changes to something unrelated;
+- after the conversation has been compacted, once the current step is finished;
+- when the session repeats a mistake that was already corrected, contradicts SPEC.md, or refers to
+  files or functions that do not exist.
+
+Stay in the same conversation while planning and implementing one milestone, fixing the review
+findings for it, or debugging a failure. Do not switch with a failing test nobody has explained.
+
+When one of these signals appears, finish the current step, tell the owner, and prepare the handoff:
+1. Commit and push the finished work. Never commit broken code to `main`; use a branch.
+2. If the milestone is not finished, write `docs/handoff.md`: the approved plan and decisions, what
+   is done, what is next, open problems, and commands to verify the state. Keep it under one page,
+   and delete it when the milestone ends.
+3. Give the owner a short opening prompt for the new conversation.
+
+A new conversation starts by reading this file, `docs/handoff.md` if it exists, the relevant SPEC
+sections, and `git log` and `git status`. Check a fact in the code or the database before relying
+on it; never rely on what an earlier conversation is said to have shown.
 
 ## Milestone checklist
 
