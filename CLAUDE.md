@@ -48,25 +48,40 @@ findings for it, or debugging a failure. Do not switch with a failing test nobod
 
 When one of these signals appears, finish the current step, tell the owner, and prepare the handoff:
 1. Commit and push the finished work. Never commit broken code to `main`; use a branch.
-2. If the milestone is not finished, write `docs/handoff.md`: the approved plan and decisions, what
-   is done, what is next, open problems, and commands to verify the state. Keep it under one page,
-   and delete it when the milestone ends.
+2. Bring `docs/handoff.md` up to date (see Handoff file).
 3. Give the owner a short opening prompt for the new conversation.
 
-A new conversation starts by reading this file, `docs/handoff.md` if it exists, the relevant SPEC
-sections, and `git log` and `git status`. Check a fact in the code or the database before relying
+A new conversation starts by reading this file, `docs/handoff.md`, the relevant SPEC sections, and
+`git log` and `git status`. Check a fact in the code or the database before relying
 on it; never rely on what an earlier conversation is said to have shown.
+
+## Handoff file
+
+`docs/handoff.md` is the current state of the project for a session that knows nothing. The builder
+keeps it up to date; the reviewer only reads it.
+
+- Update it when a plan is approved, when a task or module is finished, when a decision changes the
+  plan, and when a problem is found that will not be fixed now. Commit it together with the work it
+  describes, not at the end of the session.
+- Mark a task done only after its tests pass. Name the commit or the command that proves it.
+- Rewrite, do not append. It describes now, not history: git keeps the history, SPEC.md the design,
+  and `docs/modules/` the explanations. Link to them instead of repeating them.
+- Keep it under about 100 lines. When a milestone ends, reduce it to one row in the table and clear
+  the "In progress" section.
+- If it disagrees with the code, the code is right: fix the file.
 
 ## Milestone checklist
 
 1. Read the milestone in SPEC §15 and the sections it depends on.
-2. Agree on a short plan, then implement with tests.
+2. Agree on a short plan, record it in `docs/handoff.md`, then implement with tests. Update the file
+   after each finished task.
 3. Verify every acceptance criterion by running it, on real data where the spec says so.
 4. Run `make lint` and `make test`.
 5. Review the diff for bugs and for unnecessary complexity (see Skills).
 6. Write `docs/modules/<nn>_<name>.md` following `docs/modules/README.md`. Include measured
    numbers (rows, timings) and only experiments that were actually run.
-7. Update the README status and commands, commit, push, and check that CI passes.
+7. Update the README status and commands and `docs/handoff.md`, commit, push, and check that CI
+   passes.
 
 ## Skills
 
