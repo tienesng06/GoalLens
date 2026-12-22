@@ -16,7 +16,7 @@ from goallens.extract import landing_dir
 from goallens.load import LOCK_KEY, LoadLocked, run_load
 from goallens.transform import MANIFEST, run_transform
 from tests.conftest import FIXTURES
-from tests.integration.conftest import RAW_AND_META_TABLES
+from tests.integration.conftest import RAW_AND_META_TABLES, rows
 
 pytestmark = pytest.mark.integration
 
@@ -54,11 +54,6 @@ def built(engine, settings):
     yield exit_code
     with engine.begin() as conn:
         conn.execute(text("DROP SCHEMA IF EXISTS staging, core CASCADE"))
-
-
-def rows(engine, sql, **params):
-    with engine.connect() as conn:
-        return [tuple(r) for r in conn.execute(text(sql), params)]
 
 
 def latest_results(engine):

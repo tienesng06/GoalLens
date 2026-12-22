@@ -12,6 +12,7 @@ from goallens.config import CompetitionSeason, get_settings
 from goallens.extract import ExtractError, landing_dir, run_extract
 from goallens.load import LOCK_KEY, LoadLocked, run_load
 from tests.conftest import FIXTURES
+from tests.integration.conftest import rows
 
 pytestmark = pytest.mark.integration
 
@@ -61,11 +62,6 @@ def remote(settings, fake_source):
     """Settings that download from the fake source, which serves the fixtures at commit A."""
     fake_source.roots[SHA_A] = FIXTURES
     return settings.model_copy(update={"statsbomb_base_url": fake_source.url})
-
-
-def rows(engine, sql, **params):
-    with engine.connect() as conn:
-        return [tuple(r) for r in conn.execute(text(sql), params)]
 
 
 RAW_CONTENT = {

@@ -53,3 +53,9 @@ def clean_db(engine):
     with engine.begin() as conn:
         conn.execute(text(f"TRUNCATE {RAW_AND_META_TABLES}"))
     return engine
+
+
+def rows(engine, sql, **params):
+    """Run a query and return its rows as tuples."""
+    with engine.connect() as conn:
+        return [tuple(r) for r in conn.execute(text(sql), params)]

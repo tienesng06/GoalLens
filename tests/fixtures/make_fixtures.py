@@ -74,14 +74,12 @@ class Match:
         ]
         self.event("Starting XI", 1, 0, team, tactics={"formation": 442, "lineup": lineup})
 
-    def halves(self, period: int, ends: dict[int, float]) -> None:
-        """Half Start for both teams at 0, then (after the caller's events) Half End."""
+    def start_half(self, period: int) -> None:
         for team in TEAMS:
             self.event("Half Start", period, 0, team)
-        self._ends = (period, ends)
 
-    def end_half(self) -> None:
-        period, ends = self._ends
+    def end_half(self, period: int, ends: dict[int, float]) -> None:
+        """Half End for each team at its own time; the period lasts until the latest."""
         for team, seconds in ends.items():
             self.event("Half End", period, seconds, team)
 
@@ -173,7 +171,7 @@ def match_1() -> tuple[list, list]:
     m = Match(1)
     m.starting_xi(101, HOME_XI)
     m.starting_xi(102, AWAY_XI)
-    m.halves(1, {101: 2850.0, 102: 2849.5})
+    m.start_half(1)
     key_pass = m.event(
         "Pass", 1, 600, 101, player=1002, location=[60.0, 40.0], **{"pass": {"length": 20.0}}
     )
@@ -199,7 +197,7 @@ def match_1() -> tuple[list, list]:
     )
     m.event("Own Goal Against", 1, 2400, 102, player=2001, location=[2.0, 40.0])
     m.event("Own Goal For", 1, 2400, 101, location=[118.0, 40.0])
-    m.end_half()
+    m.end_half(1, {101: 2850.0, 102: 2849.5})
     # Card timed after the period's Half End: clamped to the end of period 1.
     m.event(
         "Bad Behaviour",
@@ -209,7 +207,7 @@ def match_1() -> tuple[list, list]:
         player=2006,
         bad_behaviour={"card": {"id": 5, "name": "Red Card"}},
     )
-    m.halves(2, {101: 2880.0, 102: 2880.0})
+    m.start_half(2)
     m.sub(2, 0.5, 101, 1011, 1012)
     m.event(
         "Foul Committed",
@@ -250,7 +248,7 @@ def match_1() -> tuple[list, list]:
         shot_type="Penalty",
         play_pattern={"id": 9, "name": "Other"},
     )
-    m.end_half()
+    m.end_half(2, {101: 2880.0, 102: 2880.0})
     lineups = [
         lineup(101, HOME_XI, [1012, 1013, 1014], [1015, 1016], names={1003: "Jack O''Name"}),
         lineup(102, AWAY_XI, [2012, 2013, 2016], [2014, 2015]),
@@ -262,7 +260,7 @@ def match_2() -> tuple[list, list]:
     m = Match(2)
     m.starting_xi(101, HOME_XI)
     m.starting_xi(102, AWAY_XI)
-    m.halves(1, {101: 2770.0, 102: 2770.0})
+    m.start_half(1)
     m.event("Player Off", 1, 1200, 102, player=2005)
     m.event("Player On", 1, 1410, 102, player=2005)
     m.shot(
@@ -275,8 +273,8 @@ def match_2() -> tuple[list, list]:
         shot_type="Corner",
         play_pattern={"id": 2, "name": "From Corner"},
     )
-    m.end_half()
-    m.halves(2, {101: 2730.0, 102: 2730.0})
+    m.end_half(1, {101: 2770.0, 102: 2770.0})
+    m.start_half(2)
     m.sub(2, 0, 102, 2011, 2012)
     m.sub(2, 600, 101, 1011, 2016)
     m.shot(2, 900, 102, 2012, [100.0, 35.0], "Goal", mystery_key=1)
@@ -285,7 +283,7 @@ def match_2() -> tuple[list, list]:
     m.sub(2, 1800, 101, 1009, 1013)
     m.shot(2, 2000, 101, 1002, [95.0, 45.0], "Off T", flags={"aerial_won": True})
     m.sub(2, 2400, 102, 2009, 2014)
-    m.end_half()
+    m.end_half(2, {101: 2730.0, 102: 2730.0})
     m.shot(5, 0, 101, 1002, [108.0, 40.0], "Goal", shot_type="Penalty")
     m.shot(5, 60, 102, 2002, [108.0, 40.0], "Saved", shot_type="Penalty")
     inverted = [  # as for three players in real match 3754217
