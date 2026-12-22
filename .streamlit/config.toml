@@ -1,5 +1,8 @@
 [theme]
 base = "light"  # chart colours are checked against this surface only
 
+[server]
+address = "127.0.0.1"  # this machine only; M7 decides how it is published
+
 [browser]
 gatherUsageStats = false

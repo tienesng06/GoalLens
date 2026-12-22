@@ -227,3 +227,29 @@ def test_league_page_shows_the_table(full_season):
     table = app.dataframe[0].value
     assert table["Câu lạc bộ"].tolist() == ["Home FC", "Away FC"]
     assert table["Điểm"].tolist() == [4, 1]
+
+
+def test_overview_without_a_successful_load_or_a_recorded_build(built, engine):
+    """A failed load keeps the files it finished, and dbt run by hand records no build."""
+    with engine.begin() as conn:
+        conn.execute(text("ALTER TABLE meta.dq_results RENAME TO dq_results_away"))
+        conn.execute(text("CREATE TABLE meta.dq_results (LIKE meta.dq_results_away)"))
+        conn.execute(
+            text("CREATE TABLE meta.runs_away AS SELECT run_id, status FROM meta.pipeline_runs")
+        )
+        conn.execute(text("UPDATE meta.pipeline_runs SET status = 'failed'"))
+    try:
+        app = run_page("overview.py")
+    finally:
+        with engine.begin() as conn:
+            conn.execute(text("DROP TABLE meta.dq_results"))
+            conn.execute(text("ALTER TABLE meta.dq_results_away RENAME TO dq_results"))
+            conn.execute(
+                text(
+                    "UPDATE meta.pipeline_runs AS r SET status = a.status "
+                    "FROM meta.runs_away AS a WHERE a.run_id = r.run_id"
+                )
+            )
+            conn.execute(text("DROP TABLE meta.runs_away"))
+    values = {m.label: m.value for m in app.metric}
+    assert values["Lần load thành công gần nhất"] == values["Build gần nhất"] == "Chưa có"

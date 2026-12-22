@@ -129,8 +129,8 @@ def xg_source(engine: Engine) -> str | None:
 # Shots. Every shot list has the same columns, which the shot map and shot table expect.
 
 _SHOTS = """
-    SELECT match_id, match_date, team_id, team_name, opponent_name, player_name, period, minute,
-        second, x, y, has_valid_location, shot_type, situation, is_goal, outcome_name, xg,
+    SELECT match_id, match_date, team_id, team_name, opponent_name, player_name, minute, second,
+        x, y, has_valid_location, shot_type, situation, is_goal, outcome_name, xg,
         statsbomb_xg
     FROM marts.mart_match_shots
     WHERE {} ORDER BY match_date, match_id, event_index

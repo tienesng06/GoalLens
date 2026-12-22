@@ -28,7 +28,7 @@ shots as (
         count(*) filter (where is_goal and not is_penalty) as np_goals,
         count(*) filter (where is_goal and is_penalty) as penalty_goals,
         sum(xg) as xg,
-        coalesce(sum(xg) filter (where not is_penalty), 0) as npxg
+        sum(xg) filter (where not is_penalty) as npxg
     from {{ ref('mart_match_shots') }}
     group by competition_id, season_id, team_id, player_id
 ),
@@ -67,7 +67,7 @@ select
     n.np_goals - n.npxg as np_goals_minus_npxg,
     n.xg / nullif(n.shots, 0) as xg_per_shot
     {%- for measure in ['shots', 'goals', 'np_goals', 'xg', 'npxg'] %},
-    n.{{ measure }} * 5400 / nullif(n.seconds_played, 0) as {{ measure }}_p90
+    n.{{ measure }} * 5400 / n.seconds_played as {{ measure }}_p90
     {%- endfor %},
     n.seconds_played < 60 * {{ var('player_min_minutes') }} as small_sample,
     count(*) over (partition by n.competition_id, n.season_id, n.player_id) as teams_in_season

@@ -54,12 +54,19 @@ st.subheader("Độ mới")
 build = read(repository.latest_build)
 freshness = read(repository.freshness)
 left, right = st.columns(2)
-left.metric("Lần load thành công gần nhất", f"{freshness['loaded_at'].item():%Y-%m-%d %H:%M %Z}")
-failed = build["status"].isin(["fail", "error"]).sum()
-right.metric(
-    "Build gần nhất",
-    f"{build['executed_at'].max():%Y-%m-%d %H:%M %Z}",
-    f"{failed} lỗi" if failed else "Thành công",
-    delta_color="inverse" if failed else "normal",
-    delta_arrow="off",
-)
+if freshness.empty:
+    left.metric("Lần load thành công gần nhất", "Chưa có")
+else:
+    loaded_at = freshness["loaded_at"].item()
+    left.metric("Lần load thành công gần nhất", f"{loaded_at:%Y-%m-%d %H:%M %Z}")
+if build.empty:
+    right.metric("Build gần nhất", "Chưa có")
+else:
+    failed = build["status"].isin(["fail", "error"]).sum()
+    right.metric(
+        "Build gần nhất",
+        f"{build['executed_at'].max():%Y-%m-%d %H:%M %Z}",
+        f"{failed} lỗi" if failed else "Thành công",
+        delta_color="inverse" if failed else "normal",
+        delta_arrow="off",
+    )
