@@ -23,11 +23,15 @@ dbt = [
     "dbt-postgres~=1.11.0",
 ]
 dev = ["pre-commit>=4.0", "pytest>=8.3", "ruff>=0.9"]
+ml = [
+    "pandas>=2.2",
+    "scikit-learn>=1.10",
+]
 
 [tool.uv]
-# uv installs only "dev" by default. dbt and app are groups so M5 can leave them out of the Airflow
-# environment (SPEC §9.1).
-default-groups = ["dev", "dbt", "app"]
+# uv installs only "dev" by default. dbt, app and ml are groups so that M5 can give the Airflow
+# environment ml without dbt and app (SPEC §9.1).
+default-groups = ["dev", "dbt", "app", "ml"]
 
 [build-system]
 requires = ["hatchling"]
