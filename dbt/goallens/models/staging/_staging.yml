@@ -99,6 +99,14 @@ models:
       - name: saved_to_post
         data_tests: [not_null]
 
+  - name: stg_passes
+    description: One row per Pass event, only what describes the kind of pass.
+    columns:
+      - name: pass_id
+        data_tests: [unique, not_null]
+      - name: pass_type
+        description: Corner, Free Kick, Throw-in, ...; NULL for an ordinary pass.
+
   - name: stg_own_goals
     description: One row per "Own Goal For" event.
     columns:

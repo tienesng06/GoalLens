@@ -54,9 +54,26 @@ def test_dbt_creates_only_its_own_schemas(built, engine):
     schemas = rows(
         engine,
         "SELECT schema_name FROM information_schema.schemata "
-        "WHERE schema_name ~ 'staging|core|marts'",
+        "WHERE schema_name ~ 'staging|core|features|marts'",
     )
-    assert sorted(schemas) == [("core",), ("marts",), ("staging",)]
+    assert sorted(schemas) == [("core",), ("features",), ("marts",), ("staging",)]
+
+
+def test_model_input_has_only_the_shots_a_model_can_score(built, engine):
+    """Not the penalty (2013), the shot from outside the pitch (1007) or the shootout. The goal of
+    1007 still counts: 2012 shoots one down, 2016 at 1-1."""
+    found = rows(
+        engine,
+        "SELECT s.player_id, i.assist_type, i.score_diff_before_shot, i.under_pressure, i.is_goal "
+        "FROM features.shot_model_input AS i INNER JOIN core.fact_shots AS s USING (shot_id) "
+        "ORDER BY s.match_id, s.event_index",
+    )
+    assert found == [
+        (1010, "pass", 0, True, True),
+        (2010, "none", -1, False, False),
+        (2012, "none", -1, False, True),
+        (2016, "none", 0, False, False),
+    ]
 
 
 @pytest.mark.parametrize(

@@ -459,7 +459,8 @@ absent flags to `false` — no joins, no business rules.
 
 `stg_competitions`, `stg_matches`, `stg_lineup_players`, `stg_events` (common event columns),
 `stg_starting_xi` (players of the `Starting XI` events), `stg_shots`, `stg_own_goals`.
-`stg_player_positions` and `stg_passes` are added when a model needs them (not in M2).
+`stg_passes` (kind of pass, for `assist_type`). `stg_player_positions` is added when a model needs
+it.
 
 Materialisation: views by default. `stg_events` and `stg_shots` are tables if measured query time
 requires it.
@@ -494,10 +495,12 @@ or Second Yellow while on the pitch. The derivation and its tests are in
 
 ### 7.5 `features` (dbt)
 
-- **`shot_model_input`** — one row per eligible shot: raw inputs (`x`, `y`, categorical columns,
+- **`shot_model_input`** — one row per eligible shot (in-game, not a penalty, valid location): raw
+  inputs (`x`, `y`, categorical columns,
   flags) plus SQL-derived context features that use only earlier events:
-  - `assist_type` — from the key pass (`key_pass_id` → pass: cross, through ball, cut-back,
-    set piece, none);
+  - `assist_type` — from the key pass (`key_pass_id` → pass), first match wins: `through_ball`,
+    `cut_back`, `set_piece` (corner or free kick, the meaning of `mart_match_shots.situation`),
+    `cross`, `pass` (any other, throw-ins included), `none` (no key pass);
   - `score_diff_before_shot` — the shooting team's goal difference from goals and own goals with a
     lower `event_index` in the same match (window function).
 
@@ -505,8 +508,7 @@ or Second Yellow while on the pitch. The derivation and its tests are in
   separated from feature columns.
 
 Geometric features (distance, angle) are **not** computed in SQL. They are computed in Python
-(`goallens.features.shot_features`) so that training, batch scoring and the calculator page share
-one implementation.
+(`goallens.ml.shot_features`) so that training and batch scoring share one implementation.
 
 ### 7.6 `ml` (Alembic; written by Python)
 

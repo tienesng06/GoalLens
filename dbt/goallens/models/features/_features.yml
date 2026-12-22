@@ -1,0 +1,150 @@
+version: 2
+
+models:
+  - name: shot_model_input
+    description: >
+      One row per in-game, non-penalty shot with a valid location: the raw model inputs, the keys to
+      split and filter by, and the target. The columns a model may use are the allowlist in
+      goallens.ml.shot_features; distance and angle are computed there too.
+    columns:
+      - name: shot_id
+        data_tests:
+          - unique
+          - not_null
+          - relationships:
+              arguments: {to: ref('fact_shots'), field: shot_id}
+      - name: match_id
+        description: For splitting only, never a feature.
+        data_tests: [not_null]
+      - name: match_date
+        description: For splitting only, never a feature.
+        data_tests: [not_null]
+      - name: x
+        data_tests:
+          - not_null
+          - in_range:
+              arguments: {min_value: 0, max_value: 120}
+      - name: y
+        data_tests:
+          - not_null
+          - in_range:
+              arguments: {min_value: 0, max_value: 80}
+      - name: body_part
+        data_tests:
+          - accepted_values:
+              arguments: {values: ['foot', 'head', 'other']}
+      - name: shot_type
+        description: other is Corner or Kick Off; no PL 2015/16 row has it.
+        data_tests:
+          - accepted_values:
+              arguments: {values: ['open_play', 'free_kick', 'other']}
+      - name: assist_type
+        description: >
+          Kind of the key pass, first match wins: through_ball, cut_back, set_piece (corner or free
+          kick, as in mart_match_shots.situation), cross, pass (any other, throw-ins included), none
+          (no key pass).
+        data_tests:
+          - accepted_values:
+              arguments: {values: ['through_ball', 'cut_back', 'set_piece', 'cross', 'pass', 'none']}
+      - name: score_diff_before_shot
+        description: >
+          The shooting team's lead before the shot, from goals and own goals with a lower
+          event_index. The shot itself never counts.
+        data_tests: [not_null]
+      - name: is_goal
+        description: Target.
+        meta: {post_shot: true}
+        data_tests: [not_null]
+
+unit_tests:
+  - name: score_before_shot_counts_every_earlier_goal
+    description: >
+      Home 1, away 2. Goals: home 10 (open play), away 20 (penalty), home 30 (own goal by away),
+      away 40 (from outside the pitch), away 50 (open play). Penalties and invalid locations have no
+      row but change the score. Match 2 starts again at 0.
+    model: shot_model_input
+    given:
+      - input: ref('dim_match')
+        rows:
+          - {match_id: 1, home_team_id: 1, away_team_id: 2}
+          - {match_id: 2, home_team_id: 2, away_team_id: 1}
+      - input: ref('fact_own_goals')
+        rows:
+          - {match_id: 1, event_index: 30, benefiting_team_id: 1}
+      - input: ref('stg_passes')
+        rows: []
+      - input: ref('fact_shots')
+        format: csv
+        rows: |
+          shot_id,match_id,event_index,team_id,is_goal,is_penalty,has_valid_location
+          00000000-0000-0000-0000-000000001005,1,5,2,false,false,true
+          00000000-0000-0000-0000-000000001010,1,10,1,true,false,true
+          00000000-0000-0000-0000-000000001015,1,15,2,false,false,true
+          00000000-0000-0000-0000-000000001020,1,20,2,true,true,true
+          00000000-0000-0000-0000-000000001025,1,25,1,false,false,true
+          00000000-0000-0000-0000-000000001035,1,35,1,false,false,true
+          00000000-0000-0000-0000-000000001036,1,36,2,false,false,true
+          00000000-0000-0000-0000-000000001040,1,40,2,true,false,false
+          00000000-0000-0000-0000-000000001045,1,45,1,false,false,true
+          00000000-0000-0000-0000-000000001050,1,50,2,true,false,true
+          00000000-0000-0000-0000-000000001055,1,55,1,false,false,true
+          00000000-0000-0000-0000-000000001056,1,56,2,false,false,true
+          00000000-0000-0000-0000-000000002005,2,5,1,false,false,true
+    expect:
+      rows:
+        - {shot_id: 00000000-0000-0000-0000-000000001005, score_diff_before_shot: 0}
+        - {shot_id: 00000000-0000-0000-0000-000000001010, score_diff_before_shot: 0}
+        - {shot_id: 00000000-0000-0000-0000-000000001015, score_diff_before_shot: -1}
+        - {shot_id: 00000000-0000-0000-0000-000000001025, score_diff_before_shot: 0}
+        - {shot_id: 00000000-0000-0000-0000-000000001035, score_diff_before_shot: 1}
+        - {shot_id: 00000000-0000-0000-0000-000000001036, score_diff_before_shot: -1}
+        - {shot_id: 00000000-0000-0000-0000-000000001045, score_diff_before_shot: 0}
+        - {shot_id: 00000000-0000-0000-0000-000000001050, score_diff_before_shot: 0}
+        - {shot_id: 00000000-0000-0000-0000-000000001055, score_diff_before_shot: -1}
+        - {shot_id: 00000000-0000-0000-0000-000000001056, score_diff_before_shot: 1}
+        - {shot_id: 00000000-0000-0000-0000-000000002005, score_diff_before_shot: 0}
+
+  - name: assist_type_priority
+    description: A crossed corner is a set piece, a crossed cut-back a cut_back, a throw-in a pass.
+    model: shot_model_input
+    given:
+      - input: ref('dim_match')
+        rows:
+          - {match_id: 1, home_team_id: 1, away_team_id: 2}
+      - input: ref('fact_own_goals')
+        rows: []
+      - input: ref('stg_passes')
+        format: sql
+        rows: |
+          select ('00000000-0000-0000-0000-' || lpad(i::text, 12, '0'))::uuid as pass_id,
+              t as pass_type, c as is_cross, b as is_cut_back, h as is_through_ball
+          from (values
+              (1, null, false, false, false), (2, null, true, false, false),
+              (3, 'Corner', true, false, false), (4, 'Free Kick', false, false, false),
+              (5, null, true, true, false), (6, 'Free Kick', false, false, true),
+              (7, 'Throw-in', false, false, false), (8, 'Throw-in', true, false, false)
+          ) as v(i, t, c, b, h)
+      - input: ref('fact_shots')
+        format: csv
+        rows: |
+          shot_id,match_id,event_index,team_id,is_goal,is_penalty,has_valid_location,key_pass_id
+          10000000-0000-0000-0000-000000000001,1,1,1,false,false,true,00000000-0000-0000-0000-000000000001
+          10000000-0000-0000-0000-000000000002,1,2,1,false,false,true,00000000-0000-0000-0000-000000000002
+          10000000-0000-0000-0000-000000000003,1,3,1,false,false,true,00000000-0000-0000-0000-000000000003
+          10000000-0000-0000-0000-000000000004,1,4,1,false,false,true,00000000-0000-0000-0000-000000000004
+          10000000-0000-0000-0000-000000000005,1,5,1,false,false,true,00000000-0000-0000-0000-000000000005
+          10000000-0000-0000-0000-000000000006,1,6,1,false,false,true,00000000-0000-0000-0000-000000000006
+          10000000-0000-0000-0000-000000000007,1,7,1,false,false,true,00000000-0000-0000-0000-000000000007
+          10000000-0000-0000-0000-000000000008,1,8,1,false,false,true,00000000-0000-0000-0000-000000000008
+          10000000-0000-0000-0000-000000000009,1,9,1,false,false,true,
+    expect:
+      rows:
+        - {shot_id: 10000000-0000-0000-0000-000000000001, assist_type: pass}
+        - {shot_id: 10000000-0000-0000-0000-000000000002, assist_type: cross}
+        - {shot_id: 10000000-0000-0000-0000-000000000003, assist_type: set_piece}
+        - {shot_id: 10000000-0000-0000-0000-000000000004, assist_type: set_piece}
+        - {shot_id: 10000000-0000-0000-0000-000000000005, assist_type: cut_back}
+        - {shot_id: 10000000-0000-0000-0000-000000000006, assist_type: through_ball}
+        - {shot_id: 10000000-0000-0000-0000-000000000007, assist_type: pass}
+        - {shot_id: 10000000-0000-0000-0000-000000000008, assist_type: cross}
+        - {shot_id: 10000000-0000-0000-0000-000000000009, assist_type: none}
