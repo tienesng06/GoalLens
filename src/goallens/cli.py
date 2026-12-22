@@ -10,6 +10,7 @@ from goallens.config import get_settings
 from goallens.db.engine import make_engine
 from goallens.extract import ExtractError, landing_dir, run_extract
 from goallens.load import STOP_RUN, LoadError, run_load
+from goallens.transform import TransformError, run_transform
 
 logger = logging.getLogger("goallens")
 
@@ -29,6 +30,9 @@ def main(argv: list[str] | None = None) -> int:
         "(use after changing the pinned commit)",
     )
     commands.add_parser("load", help="load landed files into the raw layer")
+    commands.add_parser(
+        "transform", help="build and test the dbt models; record results in meta.dq_results"
+    )
     commands.add_parser("known-keys", help="rebuild known_keys.json from the landed files")
     args = parser.parse_args(argv)
     logging.basicConfig(
@@ -45,8 +49,10 @@ def main(argv: list[str] | None = None) -> int:
         if args.command == "extract":
             _summary("extract finished", run_extract(settings, engine, full=args.full))
             return 0
+        if args.command == "transform":
+            return run_transform(settings, engine)
         result = run_load(settings, engine)
-    except (ExtractError, LoadError) as error:
+    except (ExtractError, LoadError, TransformError) as error:
         logger.error("%s", error)
         return 1
     except STOP_RUN as error:

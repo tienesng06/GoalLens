@@ -43,7 +43,7 @@ def engine(test_db_url, alembic_config):
 
 
 RAW_AND_META_TABLES = (
-    "raw.events, raw.lineups, raw.matches, raw.competitions, meta.schema_drift, "
+    "raw.events, raw.lineups, raw.matches, raw.competitions, meta.dq_results, meta.schema_drift, "
     "meta.rejected_records, meta.source_files, meta.pipeline_runs"
 )
 

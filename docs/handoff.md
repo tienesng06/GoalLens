@@ -3,7 +3,7 @@
 Current state of the project for a new session. Rules for this file are in
 [CLAUDE.md](../CLAUDE.md#handoff-file).
 
-**Last updated:** 2026-12-22, M2 dbt tests committed; dq_results and goallens transform next
+**Last updated:** 2026-12-22, M2 transform and dq_results committed; fixtures and pytest next
 
 ## Milestones
 
@@ -37,7 +37,10 @@ The approved plan, with its decisions, expected numbers and verification steps, 
   [120.2, 1.0]), 17 s. Deviation: the `''` name check is a singular test, not a generic one
   (one use only). All 59 real dismissals happen on the pitch, so the off-pitch card rule is
   covered only by the fixture
-- [ ] `meta.dq_results` and `goallens transform`
+- [x] `meta.dq_results` and `goallens transform`. Proof: `make migrate transform` on the real DB
+  exits 0 in 22 s; `dq_results` holds 146 rows for run `93d49f9b`: 18 models, 1 seed, 126
+  pass, 1 warn. Singular tests that read several models have `model` NULL. Pytest coverage
+  of transform comes with the fixtures task
 - [ ] Fixtures for the data traps, and pytest on the `_test` database
 - [ ] Verification on real data, `docs/source_semantics.md`, module document, SPEC and README
 

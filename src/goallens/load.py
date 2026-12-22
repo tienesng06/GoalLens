@@ -1,8 +1,8 @@
 """Load: validate landed files and replace each match in the raw layer in one transaction.
 
-Flow and failure rules are in SPEC §6.2 and §6.4. In short: one advisory lock per load, one
-meta.pipeline_runs row per load, one transaction per match. A bad match fails alone and the run
-ends 'failed'; a database outage or Ctrl-C stops the whole run.
+Flow and failure rules are in SPEC §6.2 and §6.4. In short: one advisory lock per load (shared
+with transform), one meta.pipeline_runs row per load, one transaction per match. A bad match fails
+alone and the run ends 'failed'; a database outage or Ctrl-C stops the whole run.
 """
 
 import hashlib
@@ -27,7 +27,7 @@ from goallens.extract import COMPETITIONS_FILE, landing_dir, match_files, matche
 
 logger = logging.getLogger(__name__)
 
-LOCK_KEY = 7_365_421  # arbitrary constant naming "the load" for pg_advisory_lock
+LOCK_KEY = 7_365_421  # arbitrary constant naming "load or transform" for pg_advisory_lock
 STOP_RUN = (SAOperationalError, psycopg.OperationalError)  # database unusable: not a match error
 
 
@@ -376,6 +376,26 @@ INSERT_RUN = text("""
 """)
 
 
+@contextmanager
+def pipeline_lock(engine: Engine) -> Iterator[Connection]:
+    """Hold the advisory lock shared by load and transform; yield the connection holding it.
+
+    Raises LoadLocked if another load or transform holds it.
+    """
+    with engine.connect() as lock_conn:
+        if not lock_conn.scalar(text("SELECT pg_try_advisory_lock(:key)"), {"key": LOCK_KEY}):
+            raise LoadLocked("another load or transform is running; try again when it has finished")
+        try:
+            yield lock_conn
+        finally:
+            try:
+                lock_conn.rollback()
+                lock_conn.execute(text("SELECT pg_advisory_unlock(:key)"), {"key": LOCK_KEY})
+                lock_conn.commit()
+            except DBAPIError:
+                lock_conn.invalidate()  # closing the session releases the lock
+
+
 def _finish(conn: Connection, run_id: uuid.UUID, status: str, stats: dict) -> None:
     conn.execute(
         text(
@@ -408,35 +428,23 @@ def _start_run(conn: Connection, settings: Settings, trigger: str) -> uuid.UUID:
 def run_load(settings: Settings, engine: Engine, trigger: str = "cli") -> dict:
     """Load the landed files for the configured scope; return the run's id, status and stats.
 
-    Raises LoadLocked if another load holds the lock. Re-raises errors that stop the run after
-    marking it failed.
+    Raises LoadLocked if another load or transform holds the lock. Re-raises errors that stop
+    the run after marking it failed.
     """
     known = drift.load_known()
-    with engine.connect() as lock_conn:
-        if not lock_conn.scalar(text("SELECT pg_try_advisory_lock(:key)"), {"key": LOCK_KEY}):
-            raise LoadLocked("another load is running; try again when it has finished")
+    with pipeline_lock(engine) as lock_conn:
+        run_id = _start_run(lock_conn, settings, trigger)
+        run = _Run(settings, engine, run_id, known)
         try:
-            run_id = _start_run(lock_conn, settings, trigger)
-            run = _Run(settings, engine, run_id, known)
+            run.load()
+            run.stats["totals"] = run.totals()
+        except BaseException as error:
+            reason = "interrupted by user" if isinstance(error, KeyboardInterrupt) else str(error)
             try:
-                run.load()
-                run.stats["totals"] = run.totals()
-            except BaseException as error:
-                reason = (
-                    "interrupted by user" if isinstance(error, KeyboardInterrupt) else str(error)
-                )
-                try:
-                    _finish(lock_conn, run_id, "failed", run.stats | {"error": reason})
-                except DBAPIError:
-                    logger.exception("could not mark run %s as failed", run_id)
-                raise
-            status = "failed" if run.stats["failed_matches"] else "success"
-            _finish(lock_conn, run_id, status, run.stats)
-            return {"run_id": str(run_id), "status": status, **run.stats}
-        finally:
-            try:
-                lock_conn.rollback()
-                lock_conn.execute(text("SELECT pg_advisory_unlock(:key)"), {"key": LOCK_KEY})
-                lock_conn.commit()
+                _finish(lock_conn, run_id, "failed", run.stats | {"error": reason})
             except DBAPIError:
-                lock_conn.invalidate()  # closing the session releases the lock
+                logger.exception("could not mark run %s as failed", run_id)
+            raise
+        status = "failed" if run.stats["failed_matches"] else "success"
+        _finish(lock_conn, run_id, status, run.stats)
+        return {"run_id": str(run_id), "status": status, **run.stats}
