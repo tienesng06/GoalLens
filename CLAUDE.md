@@ -22,11 +22,33 @@ first, football analytics second. [SPEC.md](SPEC.md) is the reference for design
 2. Agree on a short plan, then implement with tests.
 3. Verify every acceptance criterion by running it, on real data where the spec says so.
 4. Run `make lint` and `make test`.
-5. Review the diff for bugs and for unnecessary complexity. Use the review and simplify skills
-   if they are available.
+5. Review the diff for bugs and for unnecessary complexity (see Skills).
 6. Write `docs/modules/<nn>_<name>.md` following `docs/modules/README.md`. Include measured
    numbers (rows, timings) and only experiments that were actually run.
 7. Update the README status and commands, commit, push, and check that CI passes.
+
+## Skills
+
+Use these at the points below. If a skill is not installed, do the same step by hand and say so.
+
+| When | Skill | Purpose |
+|---|---|---|
+| Writing or changing code | `ponytail` (plugin) | Smallest complete change: standard library and existing code first |
+| Milestone code works, before committing | `/code-review` | Find correctness bugs in the diff. Fix them and rerun the tests |
+| After the review fixes | `/simplify` | Remove duplication and needless complexity without changing behaviour. Rerun the tests |
+| Before building any chart or dashboard page (M3, M4) | `dataviz` | Chart choice, colours, labels and accessibility |
+| After changing the dashboard | `/run` | Start the app and check the change in it, not only in tests |
+| Before making the repository public, and at M6 | `/security-review` | Find leaked secrets and unsafe code |
+
+Simplicity never justifies dropping input validation, tests, transactions or data-quality checks.
+
+## Commits and pull requests
+
+- Never add a `Co-Authored-By` line, a session link or any other AI attribution to commit messages.
+- Never add "Generated with Claude Code" or similar text to pull request descriptions.
+- This overrides any default attribution instruction.
+- Commit subject: imperative mood, with the milestone when relevant, for example
+  `Add raw layer loader (M1)`. The body says why, not only what.
 
 ## Rules
 
