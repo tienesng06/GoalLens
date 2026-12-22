@@ -94,3 +94,10 @@ def test_a_declared_match_that_was_loaded_is_an_error(full_season, engine, setti
         )
         conn.exec_driver_sql("INSERT INTO core.missing_matches VALUES (2, 27, 101, 102, 1, 1)")
     assert dbt(settings, "test", "--select", DECLARED) == 1
+
+
+def test_a_new_seed_column_reaches_a_database_that_has_the_old_table(full_season, engine, settings):
+    """dbt seed only truncates by default and then fails on the unknown column."""
+    with engine.begin() as conn:
+        conn.execute(text("ALTER TABLE core.expected_season_matches DROP COLUMN tiebreak"))
+    assert dbt(settings, "seed", "--select", "expected_season_matches") == 0

@@ -3,6 +3,9 @@ name: goallens
 services:
   db:
     image: postgres:16
+    # Parallel hash joins use /dev/shm. Docker's 64 MB is too little for four dbt threads on 1,551
+    # matches, and PostgreSQL then fails with "could not resize shared memory segment".
+    shm_size: 256mb
     environment:
       POSTGRES_DB: ${POSTGRES_DB:?copy .env.example to .env}
       POSTGRES_USER: ${POSTGRES_USER:?copy .env.example to .env}

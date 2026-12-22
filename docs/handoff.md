@@ -3,7 +3,7 @@
 Current state of the project for a new session. Rules for this file are in
 [CLAUDE.md](../CLAUDE.md#handoff-file).
 
-**Last updated:** 2026-12-22, M5 plan approved
+**Last updated:** 2026-12-22, M5 tasks A1–A5 and B1 finished
 
 ## Milestones
 
@@ -29,7 +29,14 @@ owner before part C.
 | A3 Ranking rule per league | Done |
 | A4 Official tables and missing matches | Done |
 | A5 Dashboard for several leagues | Done |
-| B1 `shm_size`, Premier League snapshot, first measurement | Next |
+| B1 `shm_size`, Premier League snapshot, first measurement | Done: 236 tests |
+| A6 Load the other leagues | Next, waits for disk space |
+
+B1 on PL 2015/16, median of 3 runs: extract 0.3 s, load 2.5 s, transform 13.1 s, score 1.9 s,
+marts 3.5 s; `fact_events` 6.0 s (46% of transform, limit 60 s and 1/3). Shared memory peaked at
+6 MB of 256 MB; the database is 1,578 MB. Every Premier League row in the marts, the model input and
+the core tables compared is the same as before M5. Seeds are now rebuilt on every run
+(`+full_refresh`): without it a new seed column broke `make transform` on an existing database.
 
 A6 waits for the owner to free disk space (about 25 GB needed).
 

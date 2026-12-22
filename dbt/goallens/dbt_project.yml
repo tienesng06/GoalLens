@@ -34,3 +34,6 @@ models:
 seeds:
   goallens:
     +schema: core
+    # Recreate the tables: by default dbt only empties them, so a new column in a CSV would fail on
+    # every existing database.
+    +full_refresh: true
