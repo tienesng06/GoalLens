@@ -121,7 +121,7 @@ with left:
         ]
     )
     show_table(
-        venues.astype({"matches": int, "points": int, "goals_for": int, "goals_against": int}),
+        venues,
         {
             "venue": "",
             "matches": "Trận",
@@ -141,7 +141,7 @@ with right:
         ]
     )
     show_table(
-        set_pieces.astype({"shots": int, "goals": int}),
+        set_pieces,
         {"side": "", "shots": "Cú sút", "goals": "Bàn", "xg": "xG"},
     )
     st.caption(SITUATION_NOTE)

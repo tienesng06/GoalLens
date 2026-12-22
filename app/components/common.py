@@ -65,10 +65,11 @@ def build_problems(build: pd.DataFrame) -> list[str]:
             f"Test đọc nhiều bảng bị fail, các bảng đó đã bị thay: {', '.join(several)}."
         )
     if unit_tests := sorted(failed.loc[failed["resource_type"] == "unit_test", "node_name"]):
-        problems.append(f"Unit test bị fail, model của nó không được build: {unit_tests}.")
-    if names := sorted(kept["node_name"]):
+        names = ", ".join(unit_tests)
+        problems.append(f"Unit test bị fail, model của nó không được build: {names}.")
+    if old := sorted(kept["node_name"]):
         problems.append(
-            f"Không được build lại, vẫn là bảng cũ (nếu đã có): {', '.join(names)}. "
+            f"Không được build lại, vẫn là bảng cũ (nếu đã có): {', '.join(old)}. "
             "Số liệu có thể lệch với các bảng mới."
         )
     return problems
@@ -154,6 +155,10 @@ def show_unavailable(available: pd.DataFrame) -> None:
 def show_table(data: pd.DataFrame, columns: dict[str, str], decimals: int = 2) -> None:
     """Show the given columns under Vietnamese names; numbers are rounded only here."""
     table = data[list(columns)].rename(columns=columns)
-    floats = table.select_dtypes("float").columns
-    formats = {c: st.column_config.NumberColumn(format=f"%.{decimals}f") for c in floats}
-    st.dataframe(table, hide_index=True, width="stretch", column_config=formats)
+    formats = {}
+    for name in table.select_dtypes("float"):
+        # Counts arrive as floats when SQL sums them or some are missing.
+        whole = (table[name].dropna() % 1 == 0).all()
+        formats[name] = st.column_config.NumberColumn(format="%d" if whole else f"%.{decimals}f")
+    height = "content" if len(table) <= 20 else "auto"
+    st.dataframe(table, hide_index=True, width="stretch", height=height, column_config=formats)

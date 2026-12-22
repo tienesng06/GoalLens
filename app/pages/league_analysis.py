@@ -34,12 +34,15 @@ top[2].metric(f"{xg}, mỗi trận", f"{season.xg_per_match:.2f}")
 top[3].metric("Tỉ lệ chuyển hóa", f"{season.conversion_rate:.1%}", help="Bàn từ cú sút / cú sút.")
 bottom = st.columns(4)
 bottom[0].metric(
-    "Thắng nhà – hòa – thắng khách",
-    f"{season.home_win_rate:.0%} – {season.draw_rate:.0%} – {season.away_win_rate:.0%}",
+    "% thắng nhà – hòa – thắng khách",
+    " – ".join(
+        f"{100 * rate:.0f}"
+        for rate in (season.home_win_rate, season.draw_rate, season.away_win_rate)
+    ),
 )
 bottom[1].metric(
-    "Lợi thế sân nhà",
-    f"{season.home_advantage:+.2f} điểm/trận",
+    "Lợi thế sân nhà (điểm/trận)",
+    f"{season.home_advantage:+.2f}",
     help="Điểm mỗi trận trên sân nhà trừ sân khách.",
 )
 bottom[2].metric("xG mỗi cú sút", f"{season.xg_per_shot:.3f}")
@@ -60,14 +63,14 @@ show_table(
         "goal_difference": "Hiệu số",
         "points": "Điểm",
         "xg_difference": "Hiệu số xG",
-        "rank_xg_difference": "Hạng theo hiệu số xG",
+        "rank_xg_difference": "Hạng xG",
         "rank_gap": "Chênh hạng",
     },
     decimals=1,
 )
 st.caption(
-    f"xG: {xg}. Chênh hạng dương: đội đứng cao hơn thứ hạng theo hiệu số xG. Bằng điểm thì xét "
-    "hiệu số, rồi số bàn thắng."
+    f"Nguồn: {xg}. Hạng xG: thứ hạng theo hiệu số xG. "
+    "Chênh hạng dương: đội đứng cao hơn hạng xG. Bằng điểm thì xét hiệu số, rồi số bàn thắng."
 )
 
 names = [
@@ -111,7 +114,12 @@ def gap_chart(column: str, title: str) -> alt.Chart:
         .mark_bar(color=BLUE, height={"band": 0.65}, cornerRadiusEnd=4)
         .encode(
             alt.X(f"{column}:Q", title=title),
-            alt.Y("team_name:N", title=None, sort="-x", axis=alt.Axis(labelLimit=200)),
+            alt.Y(
+                "team_name:N",
+                title=None,
+                sort="-x",
+                axis=alt.Axis(labelLimit=200, labelOverlap=False),
+            ),
             tooltip=[
                 alt.Tooltip("team_name:N", title="Câu lạc bộ"),
                 alt.Tooltip(f"{column}:Q", title=title, format="+.1f"),

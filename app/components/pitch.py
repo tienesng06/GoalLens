@@ -81,7 +81,7 @@ def shot_map(shots: pd.DataFrame, xg_name: str) -> alt.LayerChart:
                 "xg:Q",
                 title="xG",
                 scale=alt.Scale(domain=[0, 1], range=[30, 600]),
-                legend=alt.Legend(values=[0.05, 0.3, 0.8], symbolStrokeColor=GREY),
+                legend=alt.Legend(values=[0.05, 0.3, 0.8], format=".2f"),
             ),
             tooltip=[
                 alt.Tooltip("player_name:N", title="Cầu thủ"),
@@ -124,14 +124,13 @@ def show_shot_table(shots: pd.DataFrame, source: str | None) -> None:
     )
     columns = {
         "match_date": "Ngày",
-        "period": "Hiệp",
         "time": "Phút",
         "team_name": "Đội",
         "player_name": "Cầu thủ",
+        "xg": xg_label(source),
+        "outcome_name": "Kết quả",
         "situation": "Tình huống",
         "shot_type": "Loại cú sút",
-        "outcome_name": "Kết quả",
-        "xg": xg_label(source),
     }
     if source != "statsbomb":
         columns["statsbomb_xg"] = "xG (StatsBomb)"
