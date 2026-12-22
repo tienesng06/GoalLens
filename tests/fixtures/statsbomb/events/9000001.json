@@ -7,7 +7,7 @@
   "minute": 0,
   "second": 0,
   "type": {
-   "id": 35,
+   "id": 0,
    "name": "Starting XI"
   },
   "possession": 1,
@@ -30,24 +30,123 @@
     {
      "player": {
       "id": 1001,
-      "name": "Home Keeper"
+      "name": "Player 1001"
      },
      "position": {
       "id": 1,
-      "name": "Goalkeeper"
+      "name": "Any"
      },
      "jersey_number": 1
     },
     {
      "player": {
       "id": 1002,
-      "name": "Home Striker"
+      "name": "Player 1002"
      },
      "position": {
-      "id": 23,
-      "name": "Center Forward"
+      "id": 1,
+      "name": "Any"
      },
      "jersey_number": 2
+    },
+    {
+     "player": {
+      "id": 1003,
+      "name": "Player 1003"
+     },
+     "position": {
+      "id": 1,
+      "name": "Any"
+     },
+     "jersey_number": 3
+    },
+    {
+     "player": {
+      "id": 1004,
+      "name": "Player 1004"
+     },
+     "position": {
+      "id": 1,
+      "name": "Any"
+     },
+     "jersey_number": 4
+    },
+    {
+     "player": {
+      "id": 1005,
+      "name": "Player 1005"
+     },
+     "position": {
+      "id": 1,
+      "name": "Any"
+     },
+     "jersey_number": 5
+    },
+    {
+     "player": {
+      "id": 1006,
+      "name": "Player 1006"
+     },
+     "position": {
+      "id": 1,
+      "name": "Any"
+     },
+     "jersey_number": 6
+    },
+    {
+     "player": {
+      "id": 1007,
+      "name": "Player 1007"
+     },
+     "position": {
+      "id": 1,
+      "name": "Any"
+     },
+     "jersey_number": 7
+    },
+    {
+     "player": {
+      "id": 1008,
+      "name": "Player 1008"
+     },
+     "position": {
+      "id": 1,
+      "name": "Any"
+     },
+     "jersey_number": 8
+    },
+    {
+     "player": {
+      "id": 1009,
+      "name": "Player 1009"
+     },
+     "position": {
+      "id": 1,
+      "name": "Any"
+     },
+     "jersey_number": 9
+    },
+    {
+     "player": {
+      "id": 1010,
+      "name": "Player 1010"
+     },
+     "position": {
+      "id": 1,
+      "name": "Any"
+     },
+     "jersey_number": 10
+    },
+    {
+     "player": {
+      "id": 1011,
+      "name": "Player 1011"
+     },
+     "position": {
+      "id": 1,
+      "name": "Any"
+     },
+     "jersey_number": 11
     }
    ]
   }
@@ -60,7 +159,7 @@
   "minute": 0,
   "second": 0,
   "type": {
-   "id": 35,
+   "id": 0,
    "name": "Starting XI"
   },
   "possession": 2,
@@ -83,24 +182,123 @@
     {
      "player": {
       "id": 2001,
-      "name": "Away Keeper"
+      "name": "Player 2001"
      },
      "position": {
       "id": 1,
-      "name": "Goalkeeper"
+      "name": "Any"
      },
      "jersey_number": 1
     },
     {
      "player": {
       "id": 2002,
-      "name": "Away Striker"
+      "name": "Player 2002"
      },
      "position": {
-      "id": 23,
-      "name": "Center Forward"
+      "id": 1,
+      "name": "Any"
      },
      "jersey_number": 2
+    },
+    {
+     "player": {
+      "id": 2003,
+      "name": "Player 2003"
+     },
+     "position": {
+      "id": 1,
+      "name": "Any"
+     },
+     "jersey_number": 3
+    },
+    {
+     "player": {
+      "id": 2004,
+      "name": "Player 2004"
+     },
+     "position": {
+      "id": 1,
+      "name": "Any"
+     },
+     "jersey_number": 4
+    },
+    {
+     "player": {
+      "id": 2005,
+      "name": "Player 2005"
+     },
+     "position": {
+      "id": 1,
+      "name": "Any"
+     },
+     "jersey_number": 5
+    },
+    {
+     "player": {
+      "id": 2006,
+      "name": "Player 2006"
+     },
+     "position": {
+      "id": 1,
+      "name": "Any"
+     },
+     "jersey_number": 6
+    },
+    {
+     "player": {
+      "id": 2007,
+      "name": "Player 2007"
+     },
+     "position": {
+      "id": 1,
+      "name": "Any"
+     },
+     "jersey_number": 7
+    },
+    {
+     "player": {
+      "id": 2008,
+      "name": "Player 2008"
+     },
+     "position": {
+      "id": 1,
+      "name": "Any"
+     },
+     "jersey_number": 8
+    },
+    {
+     "player": {
+      "id": 2009,
+      "name": "Player 2009"
+     },
+     "position": {
+      "id": 1,
+      "name": "Any"
+     },
+     "jersey_number": 9
+    },
+    {
+     "player": {
+      "id": 2010,
+      "name": "Player 2010"
+     },
+     "position": {
+      "id": 1,
+      "name": "Any"
+     },
+     "jersey_number": 10
+    },
+    {
+     "player": {
+      "id": 2011,
+      "name": "Player 2011"
+     },
+     "position": {
+      "id": 1,
+      "name": "Any"
+     },
+     "jersey_number": 11
     }
    ]
   }
@@ -113,7 +311,7 @@
   "minute": 0,
   "second": 0,
   "type": {
-   "id": 18,
+   "id": 0,
    "name": "Half Start"
   },
   "possession": 3,
@@ -135,51 +333,27 @@
   "id": "00000000-0000-4000-8000-000100000004",
   "index": 4,
   "period": 1,
-  "timestamp": "00:10:00.000",
-  "minute": 10,
+  "timestamp": "00:00:00.000",
+  "minute": 0,
   "second": 0,
   "type": {
-   "id": 30,
-   "name": "Pass"
+   "id": 0,
+   "name": "Half Start"
   },
   "possession": 4,
   "possession_team": {
-   "id": 101,
-   "name": "Home FC"
+   "id": 102,
+   "name": "Away FC"
   },
   "play_pattern": {
    "id": 1,
    "name": "Regular Play"
   },
   "team": {
-   "id": 101,
-   "name": "Home FC"
+   "id": 102,
+   "name": "Away FC"
   },
-  "player": {
-   "id": 1001,
-   "name": "Home Keeper"
-  },
-  "position": {
-   "id": 1,
-   "name": "Goalkeeper"
-  },
-  "location": [
-   60.0,
-   40.0
-  ],
-  "duration": 1.2,
-  "pass": {
-   "recipient": {
-    "id": 1002,
-    "name": "Home Striker"
-   },
-   "length": 40.0,
-   "end_location": [
-    100.0,
-    40.0
-   ],
-   "shot_assist": true
-  }
+  "duration": 0.0
  },
  {
   "id": "00000000-0000-4000-8000-000100000005",
@@ -189,8 +363,8 @@
   "minute": 10,
   "second": 0,
   "type": {
-   "id": 16,
-   "name": "Shot"
+   "id": 0,
+   "name": "Pass"
   },
   "possession": 5,
   "possession_team": {
@@ -205,19 +379,52 @@
    "id": 101,
    "name": "Home FC"
   },
+  "duration": 0.0,
   "player": {
    "id": 1002,
-   "name": "Home Striker"
+   "name": "Player 1002"
   },
-  "position": {
-   "id": 23,
-   "name": "Center Forward"
+  "location": [
+   60.0,
+   40.0
+  ],
+  "pass": {
+   "length": 20.0
+  }
+ },
+ {
+  "id": "00000000-0000-4000-8000-000100000006",
+  "index": 6,
+  "period": 1,
+  "timestamp": "00:10:00.000",
+  "minute": 10,
+  "second": 0,
+  "type": {
+   "id": 0,
+   "name": "Shot"
+  },
+  "possession": 6,
+  "possession_team": {
+   "id": 101,
+   "name": "Home FC"
+  },
+  "play_pattern": {
+   "id": 1,
+   "name": "Regular Play"
+  },
+  "team": {
+   "id": 101,
+   "name": "Home FC"
+  },
+  "duration": 0.0,
+  "player": {
+   "id": 1010,
+   "name": "Player 1010"
   },
   "location": [
    108.0,
    40.0
   ],
-  "duration": 0.5,
   "shot": {
    "statsbomb_xg": 0.1,
    "end_location": [
@@ -226,11 +433,11 @@
     1.0
    ],
    "outcome": {
-    "id": 97,
+    "id": 0,
     "name": "Goal"
    },
    "type": {
-    "id": 87,
+    "id": 0,
     "name": "Open Play"
    },
    "body_part": {
@@ -243,82 +450,20 @@
    },
    "first_time": true,
    "one_on_one": true,
-   "key_pass_id": "00000000-0000-4000-8000-000100000004"
+   "key_pass_id": "00000000-0000-4000-8000-000100000005"
   },
   "under_pressure": true
- },
- {
-  "id": "00000000-0000-4000-8000-000100000006",
-  "index": 6,
-  "period": 1,
-  "timestamp": "00:25:00.000",
-  "minute": 25,
-  "second": 0,
-  "type": {
-   "id": 16,
-   "name": "Shot"
-  },
-  "possession": 6,
-  "possession_team": {
-   "id": 102,
-   "name": "Away FC"
-  },
-  "play_pattern": {
-   "id": 1,
-   "name": "Regular Play"
-  },
-  "team": {
-   "id": 102,
-   "name": "Away FC"
-  },
-  "player": {
-   "id": 2002,
-   "name": "Away Striker"
-  },
-  "position": {
-   "id": 23,
-   "name": "Center Forward"
-  },
-  "location": [
-   100.0,
-   30.0
-  ],
-  "duration": 0.5,
-  "shot": {
-   "statsbomb_xg": 0.1,
-   "end_location": [
-    120.0,
-    40.0,
-    1.0
-   ],
-   "outcome": {
-    "id": 97,
-    "name": "Blocked"
-   },
-   "type": {
-    "id": 87,
-    "name": "Open Play"
-   },
-   "body_part": {
-    "id": 40,
-    "name": "Right Foot"
-   },
-   "technique": {
-    "id": 93,
-    "name": "Normal"
-   }
-  }
  },
  {
   "id": "00000000-0000-4000-8000-000100000007",
   "index": 7,
   "period": 1,
-  "timestamp": "00:40:00.000",
-  "minute": 40,
+  "timestamp": "00:20:00.000",
+  "minute": 20,
   "second": 0,
   "type": {
-   "id": 20,
-   "name": "Own Goal Against"
+   "id": 0,
+   "name": "Pass"
   },
   "possession": 7,
   "possession_team": {
@@ -333,13 +478,139 @@
    "id": 102,
    "name": "Away FC"
   },
+  "duration": 0.0,
+  "player": {
+   "id": 2003,
+   "name": "Player 2003"
+  },
+  "location": [
+   120.9,
+   2.8
+  ],
+  "pass": {}
+ },
+ {
+  "id": "00000000-0000-4000-8000-000100000008",
+  "index": 8,
+  "period": 1,
+  "timestamp": "00:25:00.000",
+  "minute": 25,
+  "second": 0,
+  "type": {
+   "id": 0,
+   "name": "Shot"
+  },
+  "possession": 8,
+  "possession_team": {
+   "id": 102,
+   "name": "Away FC"
+  },
+  "play_pattern": {
+   "id": 1,
+   "name": "Regular Play"
+  },
+  "team": {
+   "id": 102,
+   "name": "Away FC"
+  },
+  "duration": 0.0,
+  "player": {
+   "id": 2010,
+   "name": "Player 2010"
+  },
+  "location": [
+   100.0,
+   30.0
+  ],
+  "shot": {
+   "statsbomb_xg": 0.1,
+   "end_location": [
+    120.0,
+    40.0,
+    1.0
+   ],
+   "outcome": {
+    "id": 0,
+    "name": "Blocked"
+   },
+   "type": {
+    "id": 0,
+    "name": "Open Play"
+   },
+   "body_part": {
+    "id": 40,
+    "name": "Right Foot"
+   },
+   "technique": {
+    "id": 93,
+    "name": "Normal"
+   }
+  }
+ },
+ {
+  "id": "00000000-0000-4000-8000-000100000009",
+  "index": 9,
+  "period": 1,
+  "timestamp": "00:35:00.000",
+  "minute": 35,
+  "second": 0,
+  "type": {
+   "id": 0,
+   "name": "Foul Committed"
+  },
+  "possession": 9,
+  "possession_team": {
+   "id": 102,
+   "name": "Away FC"
+  },
+  "play_pattern": {
+   "id": 1,
+   "name": "Regular Play"
+  },
+  "team": {
+   "id": 102,
+   "name": "Away FC"
+  },
+  "duration": 0.0,
+  "player": {
+   "id": 2004,
+   "name": "Player 2004"
+  },
+  "foul_committed": {
+   "card": {
+    "id": 7,
+    "name": "Yellow Card"
+   }
+  }
+ },
+ {
+  "id": "00000000-0000-4000-8000-000100000010",
+  "index": 10,
+  "period": 1,
+  "timestamp": "00:40:00.000",
+  "minute": 40,
+  "second": 0,
+  "type": {
+   "id": 0,
+   "name": "Own Goal Against"
+  },
+  "possession": 10,
+  "possession_team": {
+   "id": 102,
+   "name": "Away FC"
+  },
+  "play_pattern": {
+   "id": 1,
+   "name": "Regular Play"
+  },
+  "team": {
+   "id": 102,
+   "name": "Away FC"
+  },
+  "duration": 0.0,
   "player": {
    "id": 2001,
-   "name": "Away Keeper"
-  },
-  "position": {
-   "id": 1,
-   "name": "Goalkeeper"
+   "name": "Player 2001"
   },
   "location": [
    2.0,
@@ -347,17 +618,17 @@
   ]
  },
  {
-  "id": "00000000-0000-4000-8000-000100000008",
-  "index": 8,
+  "id": "00000000-0000-4000-8000-000100000011",
+  "index": 11,
   "period": 1,
   "timestamp": "00:40:00.000",
   "minute": 40,
   "second": 0,
   "type": {
-   "id": 25,
+   "id": 0,
    "name": "Own Goal For"
   },
-  "possession": 8,
+  "possession": 11,
   "possession_team": {
    "id": 101,
    "name": "Home FC"
@@ -370,23 +641,24 @@
    "id": 101,
    "name": "Home FC"
   },
+  "duration": 0.0,
   "location": [
    118.0,
    40.0
   ]
  },
  {
-  "id": "00000000-0000-4000-8000-000100000009",
-  "index": 9,
+  "id": "00000000-0000-4000-8000-000100000012",
+  "index": 12,
   "period": 1,
-  "timestamp": "00:45:00.000",
-  "minute": 45,
-  "second": 0,
+  "timestamp": "00:47:30.000",
+  "minute": 47,
+  "second": 30,
   "type": {
-   "id": 34,
+   "id": 0,
    "name": "Half End"
   },
-  "possession": 9,
+  "possession": 12,
   "possession_team": {
    "id": 101,
    "name": "Home FC"
@@ -402,17 +674,17 @@
   "duration": 0.0
  },
  {
-  "id": "00000000-0000-4000-8000-000100000010",
-  "index": 10,
-  "period": 2,
-  "timestamp": "00:10:00.000",
-  "minute": 70,
-  "second": 0,
+  "id": "00000000-0000-4000-8000-000100000013",
+  "index": 13,
+  "period": 1,
+  "timestamp": "00:47:29.500",
+  "minute": 47,
+  "second": 29,
   "type": {
-   "id": 16,
-   "name": "Shot"
+   "id": 0,
+   "name": "Half End"
   },
-  "possession": 10,
+  "possession": 13,
   "possession_team": {
    "id": 102,
    "name": "Away FC"
@@ -425,19 +697,477 @@
    "id": 102,
    "name": "Away FC"
   },
-  "player": {
-   "id": 2002,
-   "name": "Away Striker"
+  "duration": 0.0
+ },
+ {
+  "id": "00000000-0000-4000-8000-000100000014",
+  "index": 14,
+  "period": 1,
+  "timestamp": "00:47:45.000",
+  "minute": 47,
+  "second": 45,
+  "type": {
+   "id": 0,
+   "name": "Bad Behaviour"
   },
-  "position": {
-   "id": 23,
-   "name": "Center Forward"
+  "possession": 14,
+  "possession_team": {
+   "id": 102,
+   "name": "Away FC"
+  },
+  "play_pattern": {
+   "id": 1,
+   "name": "Regular Play"
+  },
+  "team": {
+   "id": 102,
+   "name": "Away FC"
+  },
+  "duration": 0.0,
+  "player": {
+   "id": 2006,
+   "name": "Player 2006"
+  },
+  "bad_behaviour": {
+   "card": {
+    "id": 5,
+    "name": "Red Card"
+   }
+  }
+ },
+ {
+  "id": "00000000-0000-4000-8000-000100000015",
+  "index": 15,
+  "period": 2,
+  "timestamp": "00:00:00.000",
+  "minute": 45,
+  "second": 0,
+  "type": {
+   "id": 0,
+   "name": "Half Start"
+  },
+  "possession": 15,
+  "possession_team": {
+   "id": 101,
+   "name": "Home FC"
+  },
+  "play_pattern": {
+   "id": 1,
+   "name": "Regular Play"
+  },
+  "team": {
+   "id": 101,
+   "name": "Home FC"
+  },
+  "duration": 0.0
+ },
+ {
+  "id": "00000000-0000-4000-8000-000100000016",
+  "index": 16,
+  "period": 2,
+  "timestamp": "00:00:00.000",
+  "minute": 45,
+  "second": 0,
+  "type": {
+   "id": 0,
+   "name": "Half Start"
+  },
+  "possession": 16,
+  "possession_team": {
+   "id": 102,
+   "name": "Away FC"
+  },
+  "play_pattern": {
+   "id": 1,
+   "name": "Regular Play"
+  },
+  "team": {
+   "id": 102,
+   "name": "Away FC"
+  },
+  "duration": 0.0
+ },
+ {
+  "id": "00000000-0000-4000-8000-000100000017",
+  "index": 17,
+  "period": 2,
+  "timestamp": "00:00:00.500",
+  "minute": 45,
+  "second": 0,
+  "type": {
+   "id": 0,
+   "name": "Substitution"
+  },
+  "possession": 17,
+  "possession_team": {
+   "id": 101,
+   "name": "Home FC"
+  },
+  "play_pattern": {
+   "id": 1,
+   "name": "Regular Play"
+  },
+  "team": {
+   "id": 101,
+   "name": "Home FC"
+  },
+  "duration": 0.0,
+  "player": {
+   "id": 1011,
+   "name": "Player 1011"
+  },
+  "substitution": {
+   "outcome": {
+    "id": 103,
+    "name": "Tactical"
+   },
+   "replacement": {
+    "id": 1012,
+    "name": "Player 1012"
+   }
+  }
+ },
+ {
+  "id": "00000000-0000-4000-8000-000100000018",
+  "index": 18,
+  "period": 2,
+  "timestamp": "00:10:00.000",
+  "minute": 55,
+  "second": 0,
+  "type": {
+   "id": 0,
+   "name": "Foul Committed"
+  },
+  "possession": 18,
+  "possession_team": {
+   "id": 102,
+   "name": "Away FC"
+  },
+  "play_pattern": {
+   "id": 1,
+   "name": "Regular Play"
+  },
+  "team": {
+   "id": 102,
+   "name": "Away FC"
+  },
+  "duration": 0.0,
+  "player": {
+   "id": 2004,
+   "name": "Player 2004"
+  },
+  "foul_committed": {
+   "card": {
+    "id": 6,
+    "name": "Second Yellow"
+   }
+  }
+ },
+ {
+  "id": "00000000-0000-4000-8000-000100000019",
+  "index": 19,
+  "period": 2,
+  "timestamp": "00:15:00.000",
+  "minute": 60,
+  "second": 0,
+  "type": {
+   "id": 0,
+   "name": "Substitution"
+  },
+  "possession": 19,
+  "possession_team": {
+   "id": 102,
+   "name": "Away FC"
+  },
+  "play_pattern": {
+   "id": 1,
+   "name": "Regular Play"
+  },
+  "team": {
+   "id": 102,
+   "name": "Away FC"
+  },
+  "duration": 0.0,
+  "player": {
+   "id": 2011,
+   "name": "Player 2011"
+  },
+  "substitution": {
+   "outcome": {
+    "id": 103,
+    "name": "Tactical"
+   },
+   "replacement": {
+    "id": 2012,
+    "name": "Player 2012"
+   }
+  }
+ },
+ {
+  "id": "00000000-0000-4000-8000-000100000020",
+  "index": 20,
+  "period": 2,
+  "timestamp": "00:20:00.000",
+  "minute": 65,
+  "second": 0,
+  "type": {
+   "id": 0,
+   "name": "Substitution"
+  },
+  "possession": 20,
+  "possession_team": {
+   "id": 101,
+   "name": "Home FC"
+  },
+  "play_pattern": {
+   "id": 1,
+   "name": "Regular Play"
+  },
+  "team": {
+   "id": 101,
+   "name": "Home FC"
+  },
+  "duration": 0.0,
+  "player": {
+   "id": 1009,
+   "name": "Player 1009"
+  },
+  "substitution": {
+   "outcome": {
+    "id": 103,
+    "name": "Tactical"
+   },
+   "replacement": {
+    "id": 1013,
+    "name": "Player 1013"
+   }
+  }
+ },
+ {
+  "id": "00000000-0000-4000-8000-000100000021",
+  "index": 21,
+  "period": 2,
+  "timestamp": "00:25:00.000",
+  "minute": 70,
+  "second": 0,
+  "type": {
+   "id": 0,
+   "name": "Bad Behaviour"
+  },
+  "possession": 21,
+  "possession_team": {
+   "id": 101,
+   "name": "Home FC"
+  },
+  "play_pattern": {
+   "id": 1,
+   "name": "Regular Play"
+  },
+  "team": {
+   "id": 101,
+   "name": "Home FC"
+  },
+  "duration": 0.0,
+  "player": {
+   "id": 1009,
+   "name": "Player 1009"
+  },
+  "bad_behaviour": {
+   "card": {
+    "id": 5,
+    "name": "Red Card"
+   }
+  }
+ },
+ {
+  "id": "00000000-0000-4000-8000-000100000022",
+  "index": 22,
+  "period": 2,
+  "timestamp": "00:25:00.000",
+  "minute": 70,
+  "second": 0,
+  "type": {
+   "id": 0,
+   "name": "Substitution"
+  },
+  "possession": 22,
+  "possession_team": {
+   "id": 102,
+   "name": "Away FC"
+  },
+  "play_pattern": {
+   "id": 1,
+   "name": "Regular Play"
+  },
+  "team": {
+   "id": 102,
+   "name": "Away FC"
+  },
+  "duration": 0.0,
+  "player": {
+   "id": 2010,
+   "name": "Player 2010"
+  },
+  "substitution": {
+   "outcome": {
+    "id": 103,
+    "name": "Tactical"
+   },
+   "replacement": {
+    "id": 2013,
+    "name": "Player 2013"
+   }
+  }
+ },
+ {
+  "id": "00000000-0000-4000-8000-000100000023",
+  "index": 23,
+  "period": 2,
+  "timestamp": "00:30:00.000",
+  "minute": 75,
+  "second": 0,
+  "type": {
+   "id": 0,
+   "name": "Substitution"
+  },
+  "possession": 23,
+  "possession_team": {
+   "id": 101,
+   "name": "Home FC"
+  },
+  "play_pattern": {
+   "id": 1,
+   "name": "Regular Play"
+  },
+  "team": {
+   "id": 101,
+   "name": "Home FC"
+  },
+  "duration": 0.0,
+  "player": {
+   "id": 1008,
+   "name": "Player 1008"
+  },
+  "substitution": {
+   "outcome": {
+    "id": 103,
+    "name": "Tactical"
+   },
+   "replacement": {
+    "id": 1014,
+    "name": "Player 1014"
+   }
+  }
+ },
+ {
+  "id": "00000000-0000-4000-8000-000100000024",
+  "index": 24,
+  "period": 2,
+  "timestamp": "00:35:00.000",
+  "minute": 80,
+  "second": 0,
+  "type": {
+   "id": 0,
+   "name": "Bad Behaviour"
+  },
+  "possession": 24,
+  "possession_team": {
+   "id": 101,
+   "name": "Home FC"
+  },
+  "play_pattern": {
+   "id": 1,
+   "name": "Regular Play"
+  },
+  "team": {
+   "id": 101,
+   "name": "Home FC"
+  },
+  "duration": 0.0,
+  "player": {
+   "id": 1015,
+   "name": "Player 1015"
+  },
+  "bad_behaviour": {
+   "card": {
+    "id": 5,
+    "name": "Red Card"
+   }
+  }
+ },
+ {
+  "id": "00000000-0000-4000-8000-000100000025",
+  "index": 25,
+  "period": 2,
+  "timestamp": "00:35:00.000",
+  "minute": 80,
+  "second": 0,
+  "type": {
+   "id": 0,
+   "name": "Substitution"
+  },
+  "possession": 25,
+  "possession_team": {
+   "id": 102,
+   "name": "Away FC"
+  },
+  "play_pattern": {
+   "id": 1,
+   "name": "Regular Play"
+  },
+  "team": {
+   "id": 102,
+   "name": "Away FC"
+  },
+  "duration": 0.0,
+  "player": {
+   "id": 2009,
+   "name": "Player 2009"
+  },
+  "substitution": {
+   "outcome": {
+    "id": 103,
+    "name": "Tactical"
+   },
+   "replacement": {
+    "id": 2016,
+    "name": "Player 2016"
+   }
+  }
+ },
+ {
+  "id": "00000000-0000-4000-8000-000100000026",
+  "index": 26,
+  "period": 2,
+  "timestamp": "00:40:00.000",
+  "minute": 85,
+  "second": 0,
+  "type": {
+   "id": 0,
+   "name": "Shot"
+  },
+  "possession": 26,
+  "possession_team": {
+   "id": 102,
+   "name": "Away FC"
+  },
+  "play_pattern": {
+   "id": 9,
+   "name": "Other"
+  },
+  "team": {
+   "id": 102,
+   "name": "Away FC"
+  },
+  "duration": 0.0,
+  "player": {
+   "id": 2013,
+   "name": "Player 2013"
   },
   "location": [
    108.0,
    40.0
   ],
-  "duration": 0.5,
   "shot": {
    "statsbomb_xg": 0.1,
    "end_location": [
@@ -446,11 +1176,11 @@
     1.0
    ],
    "outcome": {
-    "id": 97,
+    "id": 0,
     "name": "Goal"
    },
    "type": {
-    "id": 87,
+    "id": 0,
     "name": "Penalty"
    },
    "body_part": {
@@ -464,17 +1194,17 @@
   }
  },
  {
-  "id": "00000000-0000-4000-8000-000100000011",
-  "index": 11,
+  "id": "00000000-0000-4000-8000-000100000027",
+  "index": 27,
   "period": 2,
-  "timestamp": "00:30:00.000",
-  "minute": 90,
+  "timestamp": "00:48:00.000",
+  "minute": 93,
   "second": 0,
   "type": {
-   "id": 34,
+   "id": 0,
    "name": "Half End"
   },
-  "possession": 11,
+  "possession": 27,
   "possession_team": {
    "id": 101,
    "name": "Home FC"
@@ -486,6 +1216,32 @@
   "team": {
    "id": 101,
    "name": "Home FC"
+  },
+  "duration": 0.0
+ },
+ {
+  "id": "00000000-0000-4000-8000-000100000028",
+  "index": 28,
+  "period": 2,
+  "timestamp": "00:48:00.000",
+  "minute": 93,
+  "second": 0,
+  "type": {
+   "id": 0,
+   "name": "Half End"
+  },
+  "possession": 28,
+  "possession_team": {
+   "id": 102,
+   "name": "Away FC"
+  },
+  "play_pattern": {
+   "id": 1,
+   "name": "Regular Play"
+  },
+  "team": {
+   "id": 102,
+   "name": "Away FC"
   },
   "duration": 0.0
  }

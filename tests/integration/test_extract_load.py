@@ -95,8 +95,9 @@ def test_first_load_reports_counts(clean_db, settings, root):
     result = run_load(settings, clean_db)
     assert result["status"] == "success"
     assert result["matches_loaded"] == 2
-    assert result["events_loaded"] == 19
-    assert result["totals"] == {"matches": 2, "events": 19, "shots": 7, "goals": 3}
+    assert result["events_loaded"] == 51
+    # goals counts the raw Goal outcomes, the shootout goal included
+    assert result["totals"] == {"matches": 2, "events": 51, "shots": 8, "goals": 5}
     assert result["files_registered"] == 6
     stored = rows(clean_db, "SELECT status, stats->'totals' FROM meta.pipeline_runs")
     assert stored == [("success", result["totals"])]
@@ -294,11 +295,12 @@ def test_invalid_records_are_rejected_and_the_rest_loads(clean_db, settings, roo
         del events[3]["id"]
         events[4]["index"] = events[5]["index"]
 
-    edit_json(root / f"events/{M1}.json", change)
+    events_path = root / f"events/{M1}.json"
+    edit_json(events_path, change)
     result = run_load(settings, clean_db)
     assert result["status"] == "success"
     assert result["rejected"] == 2
-    assert event_count(clean_db, M1) == 9
+    assert event_count(clean_db, M1) == len(json.loads(events_path.read_text())) - 2
     reasons = rows(
         clean_db, "SELECT record_key, reason_code, stage FROM meta.rejected_records ORDER BY 1"
     )
@@ -388,7 +390,7 @@ def test_new_commit_fetches_only_changed_matches_unless_full(
 
     changed = tmp_path / "commit_b"
     shutil.copytree(FIXTURES, changed)
-    edit_json(changed / "matches/2/27.json", lambda ms: ms[1].update(home_score=1))
+    edit_json(changed / "matches/2/27.json", lambda ms: ms[1].update(home_score=2))
     fake_source.roots[SHA_B] = changed
     settings_b = remote.model_copy(update={"statsbomb_commit_sha": SHA_B})
     before = fake_source.data_requests()

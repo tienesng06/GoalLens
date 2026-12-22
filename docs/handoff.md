@@ -3,7 +3,7 @@
 Current state of the project for a new session. Rules for this file are in
 [CLAUDE.md](../CLAUDE.md#handoff-file).
 
-**Last updated:** 2026-12-22, M2 transform and dq_results committed; fixtures and pytest next
+**Last updated:** 2026-12-22, M2 fixtures and transform tests committed; real-data verification and docs next
 
 ## Milestones
 
@@ -40,8 +40,11 @@ The approved plan, with its decisions, expected numbers and verification steps, 
 - [x] `meta.dq_results` and `goallens transform`. Proof: `make migrate transform` on the real DB
   exits 0 in 22 s; `dq_results` holds 146 rows for run `93d49f9b`: 18 models, 1 seed, 126
   pass, 1 warn. Singular tests that read several models have `model` NULL. Pytest coverage
-  of transform comes with the fixtures task
-- [ ] Fixtures for the data traps, and pytest on the `_test` database
+  is in `tests/integration/test_transform.py`
+- [x] Fixtures for the data traps, and pytest on the `_test` database. Proof: `make lint test`,
+  72 pass. Fixtures come from `tests/fixtures/make_fixtures.py`; minutes are checked against
+  hand calculations; the fixture build has exactly 3 warnings (listed in `test_transform.py`).
+  Disabling the on-pitch card rule makes 15 tests fail
 - [ ] Verification on real data, `docs/source_semantics.md`, module document, SPEC and README
 
 ## Known limits and open questions

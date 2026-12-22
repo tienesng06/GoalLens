@@ -1,0 +1,206 @@
+"""dbt build on the synthetic fixtures, in the throwaway database (M2).
+
+The fixtures and their traps are described in tests/fixtures/make_fixtures.py. Match 1 lasts
+2850 + 2880 = 5730 s (95.50 min); match 2 lasts 2770 + 2730 = 5500 s (91.67 min).
+"""
+
+import json
+import shutil
+from decimal import Decimal
+
+import pytest
+from sqlalchemy import text
+
+from goallens.config import get_settings
+from goallens.extract import landing_dir
+from goallens.load import LOCK_KEY, LoadLocked, run_load
+from goallens.transform import MANIFEST, run_transform
+from tests.conftest import FIXTURES
+from tests.integration.conftest import RAW_AND_META_TABLES
+
+pytestmark = pytest.mark.integration
+
+M1, M2 = 9000001, 9000002
+EXPECTED_WARNINGS = {
+    "fact_shots_location_in_pitch",  # the corner kick scored from [120.2, 1.0]
+    "assert_matches_not_below_expected",  # 2 of 380 matches
+    "assert_shots_per_match_plausible",  # 3 in-game shots per fixture match
+}
+
+
+@pytest.fixture(scope="module")
+def settings(test_db_url, tmp_path_factory):
+    assert test_db_url.database.endswith("_test")
+    values = {
+        "data_root": tmp_path_factory.mktemp("data"),
+        "statsbomb_commit_sha": "a" * 40,
+        "scope": "2:27",
+        "postgres_db": test_db_url.database,
+    }
+    return get_settings().model_copy(update=values)
+
+
+@pytest.fixture(scope="module")
+def built(engine, settings):
+    """Load the fixtures and run transform once; drop dbt's schemas afterwards.
+
+    The staging views depend on raw tables and would block alembic downgrade in other tests.
+    """
+    with engine.begin() as conn:
+        conn.execute(text(f"TRUNCATE {RAW_AND_META_TABLES}"))
+    shutil.copytree(FIXTURES, landing_dir(settings), dirs_exist_ok=True)
+    assert run_load(settings, engine)["status"] == "success"
+    exit_code = run_transform(settings, engine)
+    yield exit_code
+    with engine.begin() as conn:
+        conn.execute(text("DROP SCHEMA IF EXISTS staging, core CASCADE"))
+
+
+def rows(engine, sql, **params):
+    with engine.connect() as conn:
+        return [tuple(r) for r in conn.execute(text(sql), params)]
+
+
+def latest_results(engine):
+    """(node_name, resource_type, status) of the latest transform's dq_results rows."""
+    return rows(
+        engine,
+        """
+        SELECT node_name, resource_type, status FROM meta.dq_results
+        WHERE invocation_id = (
+            SELECT invocation_id FROM meta.dq_results ORDER BY id DESC LIMIT 1
+        )
+        """,
+    )
+
+
+def test_build_passes_with_only_the_expected_warnings(built, engine):
+    assert built == 0
+    results = latest_results(engine)
+    assert {name for name, _, status in results if status == "warn"} == EXPECTED_WARNINGS
+    assert {status for _, _, status in results} <= {"pass", "warn", "success"}
+
+
+def test_every_test_is_recorded(built, engine):
+    manifest = json.loads(MANIFEST.read_text())
+    tests = {n["name"] for n in manifest["nodes"].values() if n["resource_type"] == "test"}
+    recorded = {name for name, kind, _ in latest_results(engine) if kind == "test"}
+    assert recorded == tests
+
+
+def test_dbt_creates_only_the_staging_and_core_schemas(built, engine):
+    schemas = rows(
+        engine,
+        "SELECT schema_name FROM information_schema.schemata "
+        "WHERE schema_name LIKE '%staging%' OR schema_name LIKE '%core%'",
+    )
+    assert sorted(schemas) == [("core",), ("staging",)]
+
+
+@pytest.mark.parametrize(
+    ("match_id", "player_id", "minutes", "appeared", "is_starter", "sent_off"),
+    [
+        (M1, 1001, "95.50", True, True, False),  # whole match, added time included
+        (M1, 2004, "57.50", True, True, True),  # Second Yellow at 2850 + 600 s
+        (M1, 2006, "47.50", True, True, True),  # Red Card after Half End: clamped to 2850 s
+        (M1, 1009, "67.50", True, True, True),  # off at 2850 + 1200 s, red card afterwards
+        (M1, 1015, "0", False, False, True),  # red card on the bench
+        (M1, 1016, "0", False, False, False),  # unused substitute
+        (M1, 1011, "47.51", True, True, False),  # half-time substitution at 2850.5 s
+        (M1, 1012, "47.99", True, False, False),  # its replacement: 5730 - 2850.5 s
+        (M1, 2016, "13.00", True, False, False),  # on at 2850 + 2100 s, for Away FC
+        (M2, 2016, "35.50", True, False, False),  # on at 2770 + 600 s, for Home FC
+        (M2, 2005, "88.17", True, True, False),  # off 1200-1410 s: 5500 - 210 s
+        (M2, 2011, "46.17", True, True, False),  # off at the start of period 2 (2770 s)
+    ],
+)
+def test_minutes_played_match_hand_calculation(
+    built, engine, match_id, player_id, minutes, appeared, is_starter, sent_off
+):
+    found = rows(
+        engine,
+        "SELECT minutes_played, appeared, is_starter, sent_off "
+        "FROM core.fact_player_appearances WHERE match_id = :m AND player_id = :p",
+        m=match_id,
+        p=player_id,
+    )
+    assert found == [(Decimal(minutes), appeared, is_starter, sent_off)]
+
+
+def test_a_player_can_play_for_two_teams(built, engine):
+    teams = rows(
+        engine,
+        "SELECT match_id, team_id FROM core.fact_player_appearances "
+        "WHERE player_id = 2016 ORDER BY match_id",
+    )
+    assert teams == [(M1, 102), (M2, 101)]
+
+
+def test_dim_player_has_one_repaired_name_per_player(built, engine):
+    assert rows(engine, "SELECT count(*), count(DISTINCT player_id) FROM core.dim_player") == [
+        (33, 33)
+    ]
+    chosen = rows(
+        engine,
+        "SELECT player_id, player_name, country_name FROM core.dim_player "
+        "WHERE player_id IN (1003, 1004) ORDER BY 1",
+    )
+    # 1004: England once, Wales once; the tie goes to the latest match.
+    assert chosen == [(1003, "Jack O'Name", "England"), (1004, "Player 1004", "Wales")]
+
+
+def test_out_of_pitch_shot_is_kept_and_flagged(built, engine):
+    shot = rows(
+        engine,
+        "SELECT shot_id::text, has_valid_location, is_goal FROM core.fact_shots WHERE x > 120",
+    )
+    assert len(shot) == 1 and shot[0][1:] == (False, True)
+    flagged = rows(
+        engine,
+        "SELECT event_id::text, type_name, reason_code FROM core.flagged_events ORDER BY 2, 3",
+    )
+    assert [f[1:] for f in flagged] == [
+        ("Pass", "location_out_of_range"),
+        ("Shot", "location_out_of_range"),
+        ("Shot", "penalty_shootout"),
+        ("Shot", "penalty_shootout"),
+    ]
+    assert shot[0][0] in {f[0] for f in flagged}
+
+
+def test_shootout_shots_are_not_in_fact_shots(built, engine):
+    assert rows(engine, "SELECT count(*), max(period) FROM core.fact_shots") == [(6, 2)]
+
+
+def test_coverage_class(built, engine):
+    classes = rows(
+        engine,
+        "SELECT competition_id, season_id, matches_loaded, coverage_class "
+        "FROM core.dim_competition_season ORDER BY 1",
+    )
+    assert classes == [(2, 27, 2, "sparse"), (11, 27, 0, "not_loaded")]
+
+
+def test_transform_refuses_to_run_during_a_load(built, engine, settings):
+    with engine.connect() as other:
+        other.execute(text("SELECT pg_advisory_lock(:k)"), {"k": LOCK_KEY})
+        with pytest.raises(LoadLocked, match="another load or transform is running"):
+            run_transform(settings, engine)
+        other.execute(text("SELECT pg_advisory_unlock(:k)"), {"k": LOCK_KEY})
+
+
+def test_score_mismatch_fails_the_build_and_is_recorded(built, engine, settings):
+    """Runs last: it leaves the core tables built from the corrupted score."""
+    set_score = text(
+        "UPDATE raw.matches SET payload = jsonb_set(payload, '{home_score}', to_jsonb(:s)) "
+        "WHERE match_id = :m"
+    )
+    with engine.begin() as conn:
+        conn.execute(set_score, {"s": 5, "m": M1})
+    try:
+        assert run_transform(settings, engine) != 0
+        failed = [(n, s) for n, kind, s in latest_results(engine) if s in ("fail", "error")]
+        assert failed == [("assert_score_reconciles", "fail")]
+    finally:
+        with engine.begin() as conn:
+            conn.execute(set_score, {"s": 2, "m": M1})
