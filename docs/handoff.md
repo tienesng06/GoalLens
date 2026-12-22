@@ -17,9 +17,9 @@ Current state of the project for a new session. Rules for this file are in
 
 ## In progress
 
-M3, in the order of [plans/m3.md](plans/m3.md) section 10. Done: steps 1-5 (review items and the 8
-marts; `make lint test` and `make transform` pass, the PL 2015/16 table matches the official one).
-Next: step 6 (repository and dashboard).
+M3, in the order of [plans/m3.md](plans/m3.md) section 10. Done: steps 1-6 (review items, the 8
+marts, the repository; `make lint test` and `make transform` pass, the PL 2015/16 table matches the official one).
+Next: step 7 (dashboard frame, then the pages).
 
 ## Known limits and open questions
 

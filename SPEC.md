@@ -285,7 +285,7 @@ ml.*         model_registry, shot_predictions                       (Alembic + P
 marts.*      dashboard-ready tables                                 (dbt)
         │
         ▼
-Streamlit    reads marts.* and ml.model_registry only
+Streamlit    reads marts.*, ml.model_registry and the run tables of meta.* (§12)
 
 Airflow orchestrates every step above by calling the same CLI commands a developer runs by hand.
 ```
@@ -735,12 +735,16 @@ has understood limitations.
 
 ## 12. Streamlit Dashboard
 
-The dashboard reads only `marts.*` and `ml.model_registry`, through `goallens.db.repository`.
+The dashboard reads `marts.*`, `ml.model_registry` and, for freshness and data quality,
+`meta.pipeline_runs`, `meta.dq_results`, `meta.rejected_records` and `meta.schema_drift`, always
+read-only and through `goallens.db.repository`. The `meta` tables are read directly because
+`dq_results` is written after `dbt build`: a mart over it would always be one build late.
+
 Every page shows the StatsBomb attribution.
 
 1. **Overview** — coverage from `mart_coverage` (partial seasons flagged), goal rate, active model
-   version and its headline metrics, pipeline freshness (last successful run). States that xG
-   values are model estimates.
+   version and its headline metrics (from M4), pipeline freshness (last successful load, last
+   build). States where the xG values come from and that they are model estimates.
 2. **Match Explorer** — select competition-season → match. Shot map (goals vs non-goals, marker
    size = xG), team and shot-type filters, shot table with model xG and StatsBomb xG.
 3. **Player Analysis** — select competition-season → player. Shots, goals, xG, npxG, goals − xG,
@@ -764,8 +768,10 @@ Club and league pages state that goals − xG over one season mixes finishing, g
 chance, and does not by itself prove quality or luck.
 
 UX requirements: handle database and model errors; useful empty-state messages; explicit units and
-definitions; cache reads keyed by the latest successful `run_id`, so caches refresh after the
-pipeline runs.
+definitions; cache reads keyed by the latest `meta.dq_results.id` and the latest load run, so caches
+refresh after every load and every transform (a transform creates no run). Every page warns when the
+latest build failed, saying which tables were replaced and which kept, and when a successful load is
+newer than the latest build.
 
 ---
 
