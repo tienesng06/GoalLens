@@ -353,6 +353,29 @@ Rerunning with the same commit downloads and loads nothing — a fast, observabl
   source removed.
 - A failure mid-match leaves the previous version of that match intact.
 
+### 6.4 Findings and proposals for M1
+
+Found by surveying 30 Premier League 2015/16 matches (104,115 events) before implementation.
+These are proposals: confirm or replace them when planning M1.
+
+- **Most event keys are optional.** For example `location` is absent from some events,
+  `shot.freeze_frame` from one of 772 shots, and `shot.key_pass_id` from about a quarter of them.
+  The list of known key paths should separate required paths (present in every record) from optional
+  ones. Report `missing` only for required paths and `new` for paths in neither list.
+- **Build the list from all 380 matches**, not from a sample: some keys are very rare
+  (`shot.follows_dribble` occurred once).
+- **Skip decision.** File checksums are unknown before downloading, so extraction can only compare
+  the match record in the matches file (which contains `last_updated`) with `raw.matches.payload`.
+  Checksums decide whether a landed file must be reloaded. A `--full` option covers the case where
+  the source changes events without updating the match record.
+- **Current files per match.** Storing `events_file_id`, `lineups_file_id` and `run_id` on
+  `raw.matches` makes the loaded version of a match atomic with its data.
+- **Redundant index.** The unique `(match_id, event_index)` index already serves lookups by
+  `match_id`, so a separate index is unnecessary.
+- **Partial failure.** One bad match should not stop the others, but the run must end as `failed`
+  with a non-zero exit code. A rerun then loads only what is missing.
+- **Overlapping runs** should be prevented, for example with a PostgreSQL advisory lock.
+
 ---
 
 ## 7. Data Model
