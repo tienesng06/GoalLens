@@ -30,6 +30,7 @@ pytestmark = pytest.mark.integration
 VERSION = "logreg-page"
 NOTE = "không chứng minh mô hình tốt"
 PAGE = "model_evaluation.py"
+COMPARISONS = [(o, m) for o in ("baseline", "statsbomb") for m in ("log_loss", "brier")]
 
 
 @pytest.fixture(scope="module")
@@ -44,6 +45,10 @@ def metrics():
     entry = _metrics(model, train, validation)
     entry["penalties"] = {"shots": 63, "goals": 55, "interval": [0.769, 0.934]}
     test = measure(held_out, predict(model, held_out), float(np.mean(train["is_goal"])), 42)
+    # Every reading the page can give, each written out in the test below.
+    intervals = ([-0.02, -0.01], [-0.01, 0.002], [0.001, 0.02], [-0.001, 0.003])
+    for (other, loss), interval in zip(COMPARISONS, intervals, strict=True):
+        test["model_minus"][other][loss]["interval"] = interval
     test["evaluations"] = [
         {
             "at": "2026-01-02T03:04:05+00:00",
@@ -119,17 +124,17 @@ def test_the_page_shows_the_registered_test_metrics(built, metrics):
     assert shown["Log loss"].tolist() == [
         metrics[1]["metrics"][name]["log_loss"] for name in ("baseline", "model", "statsbomb")
     ]
-    for (_, row), (other, loss) in zip(
-        app.dataframe[1].value.iterrows(),
-        ((o, m) for o in ("baseline", "statsbomb") for m in ("log_loss", "brier")),
-        strict=True,
-    ):
-        low, high = metrics[1]["model_minus"][other][loss]["interval"]
-        assert row["Mô hình trừ dự đoán kia"] == (
-            f"{metrics[1]['model_minus'][other][loss]['difference']:+.4f}"
-        )
-        verdict = "Tốt hơn" if high < 0 else "Kém hơn" if low > 0 else "Chưa thấy khác biệt"
-        assert row["Mô hình GoalLens"] == verdict
+    compared = app.dataframe[1].value
+    assert compared["Mô hình trừ dự đoán kia"].tolist() == [
+        f"{metrics[1]['model_minus'][other][loss]['difference']:+.4f}"
+        for other, loss in COMPARISONS
+    ]
+    assert compared["Mô hình GoalLens"].tolist() == [
+        "Tốt hơn",
+        "Chưa thấy khác biệt",
+        "Kém hơn",
+        "Chưa thấy khác biệt",
+    ]
     assert "được dùng cho logreg-0" in words(app.markdown)
 
 

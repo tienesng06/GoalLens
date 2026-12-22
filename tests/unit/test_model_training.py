@@ -219,6 +219,10 @@ def test_bootstrap_draws_matches_not_shots():
     assert (samples == metrics.bootstrap_means(values, matches, seed=1)).all()
 
 
+def test_interval_leaves_out_two_and_a_half_percent_on_each_side():
+    assert metrics.interval(np.arange(1001)) == [25, 975]
+
+
 def test_error_groups_put_edges_in_the_upper_band():
     shots = pd.DataFrame(
         {

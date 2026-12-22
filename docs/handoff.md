@@ -3,7 +3,7 @@
 Current state of the project for a new session. Rules for this file are in
 [CLAUDE.md](../CLAUDE.md#handoff-file).
 
-**Last updated:** 2026-12-22, M4 done, not reviewed
+**Last updated:** 2026-12-22, M4 reviewed
 
 ## Milestones
 
@@ -13,12 +13,12 @@ Current state of the project for a new session. Rules for this file are in
 | M1 Extract and raw layer | Done, reviewed | [01_extract_raw.md](modules/01_extract_raw.md), commit `6eb1b03`: 49 tests; 380 matches, 1,313,773 events, 9,908 shots; 988 shot goals + 38 own goals = 1,026 |
 | M2 Staging and core | Done, reviewed | [02_staging_core.md](modules/02_staging_core.md), plan [plans/m2.md](plans/m2.md). `make lint test`: 72 tests. `make transform` on PL 2015/16: 145 pass, 1 warn (the off-pitch corner goal); 760/760 scores reconcile; PL `full` |
 | M3 Marts and dashboard v1 | Done, reviewed | [03_marts_dashboard.md](modules/03_marts_dashboard.md), plan [plans/m3.md](plans/m3.md). `make lint test`: 129 tests. `make transform` on PL 2015/16: 214 pass, 1 warn (the same off-pitch goal); 20/20 clubs match the official table |
-| M4 Features, models, scoring | Done, not reviewed | [04_features_model.md](modules/04_features_model.md), plan [plans/m4.md](plans/m4.md), [evaluation.md](../reports/evaluation.md). `make lint test`: 205 tests. `make pipeline` on PL 2015/16: transform 171 pass, 1 warn; 9,908 shots scored; marts 69 pass. `logreg-7a06c100e7bb` is active: test log loss 0.2807, baseline 0.3271, StatsBomb 0.2688 |
+| M4 Features, models, scoring | Done, reviewed at fbcaaf9 | [04_features_model.md](modules/04_features_model.md), plan [plans/m4.md](plans/m4.md), [evaluation.md](../reports/evaluation.md). `make lint test`: 210 tests. `make pipeline` on PL 2015/16: transform 171 pass, 1 warn; 9,908 shots scored; marts 69 pass. `logreg-7a06c100e7bb` is active: test log loss 0.2807, baseline 0.3271, StatsBomb 0.2688 |
 | M5, M6 | Not started | SPEC §15 |
 
 ## In progress
 
-Nothing. M4 waits for its review; M5 needs the owner's go-ahead.
+Nothing. M5 needs the owner's go-ahead.
 
 ## Known limits and open questions
 

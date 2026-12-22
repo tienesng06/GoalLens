@@ -104,8 +104,10 @@ unit_tests:
         - {shot_id: 00000000-0000-0000-0000-000000001056, score_diff_before_shot: 1}
         - {shot_id: 00000000-0000-0000-0000-000000002005, score_diff_before_shot: 0}
 
-  - name: assist_type_priority
-    description: A crossed corner is a set piece, a crossed cut-back a cut_back, a throw-in a pass.
+  - name: assist_type_priority_and_body_part
+    description: >
+      A crossed corner is a set piece, a crossed cut-back a cut_back, a throw-in a pass. Both
+      feet are one group.
     model: shot_model_input
     given:
       - input: ref('dim_match')
@@ -127,24 +129,24 @@ unit_tests:
       - input: ref('fact_shots')
         format: csv
         rows: |
-          shot_id,match_id,event_index,team_id,is_goal,is_penalty,has_valid_location,key_pass_id
-          10000000-0000-0000-0000-000000000001,1,1,1,false,false,true,00000000-0000-0000-0000-000000000001
-          10000000-0000-0000-0000-000000000002,1,2,1,false,false,true,00000000-0000-0000-0000-000000000002
-          10000000-0000-0000-0000-000000000003,1,3,1,false,false,true,00000000-0000-0000-0000-000000000003
-          10000000-0000-0000-0000-000000000004,1,4,1,false,false,true,00000000-0000-0000-0000-000000000004
-          10000000-0000-0000-0000-000000000005,1,5,1,false,false,true,00000000-0000-0000-0000-000000000005
-          10000000-0000-0000-0000-000000000006,1,6,1,false,false,true,00000000-0000-0000-0000-000000000006
-          10000000-0000-0000-0000-000000000007,1,7,1,false,false,true,00000000-0000-0000-0000-000000000007
-          10000000-0000-0000-0000-000000000008,1,8,1,false,false,true,00000000-0000-0000-0000-000000000008
-          10000000-0000-0000-0000-000000000009,1,9,1,false,false,true,
+          shot_id,match_id,event_index,team_id,is_goal,is_penalty,has_valid_location,body_part,key_pass_id
+          10000000-0000-0000-0000-000000000001,1,1,1,false,false,true,Left Foot,00000000-0000-0000-0000-000000000001
+          10000000-0000-0000-0000-000000000002,1,2,1,false,false,true,Right Foot,00000000-0000-0000-0000-000000000002
+          10000000-0000-0000-0000-000000000003,1,3,1,false,false,true,Head,00000000-0000-0000-0000-000000000003
+          10000000-0000-0000-0000-000000000004,1,4,1,false,false,true,Other,00000000-0000-0000-0000-000000000004
+          10000000-0000-0000-0000-000000000005,1,5,1,false,false,true,Left Foot,00000000-0000-0000-0000-000000000005
+          10000000-0000-0000-0000-000000000006,1,6,1,false,false,true,Left Foot,00000000-0000-0000-0000-000000000006
+          10000000-0000-0000-0000-000000000007,1,7,1,false,false,true,Left Foot,00000000-0000-0000-0000-000000000007
+          10000000-0000-0000-0000-000000000008,1,8,1,false,false,true,Left Foot,00000000-0000-0000-0000-000000000008
+          10000000-0000-0000-0000-000000000009,1,9,1,false,false,true,Left Foot,
     expect:
       rows:
-        - {shot_id: 10000000-0000-0000-0000-000000000001, assist_type: pass}
-        - {shot_id: 10000000-0000-0000-0000-000000000002, assist_type: cross}
-        - {shot_id: 10000000-0000-0000-0000-000000000003, assist_type: set_piece}
-        - {shot_id: 10000000-0000-0000-0000-000000000004, assist_type: set_piece}
-        - {shot_id: 10000000-0000-0000-0000-000000000005, assist_type: cut_back}
-        - {shot_id: 10000000-0000-0000-0000-000000000006, assist_type: through_ball}
-        - {shot_id: 10000000-0000-0000-0000-000000000007, assist_type: pass}
-        - {shot_id: 10000000-0000-0000-0000-000000000008, assist_type: cross}
-        - {shot_id: 10000000-0000-0000-0000-000000000009, assist_type: none}
+        - {shot_id: 10000000-0000-0000-0000-000000000001, assist_type: pass, body_part: foot}
+        - {shot_id: 10000000-0000-0000-0000-000000000002, assist_type: cross, body_part: foot}
+        - {shot_id: 10000000-0000-0000-0000-000000000003, assist_type: set_piece, body_part: head}
+        - {shot_id: 10000000-0000-0000-0000-000000000004, assist_type: set_piece, body_part: other}
+        - {shot_id: 10000000-0000-0000-0000-000000000005, assist_type: cut_back, body_part: foot}
+        - {shot_id: 10000000-0000-0000-0000-000000000006, assist_type: through_ball, body_part: foot}
+        - {shot_id: 10000000-0000-0000-0000-000000000007, assist_type: pass, body_part: foot}
+        - {shot_id: 10000000-0000-0000-0000-000000000008, assist_type: cross, body_part: foot}
+        - {shot_id: 10000000-0000-0000-0000-000000000009, assist_type: none, body_part: foot}

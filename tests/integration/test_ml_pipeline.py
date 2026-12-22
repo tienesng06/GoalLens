@@ -8,6 +8,7 @@ import json
 import pickle
 from datetime import timedelta
 
+import numpy as np
 import pytest
 from sqlalchemy import text
 
@@ -23,6 +24,7 @@ from goallens.ml.dataset import (
 )
 from goallens.ml.evaluate import run_evaluate
 from goallens.ml.experiment import run_experiment
+from goallens.ml.metrics import summary
 from goallens.ml.report import evaluation_report
 from goallens.ml.score import run_score
 from goallens.ml.train import run_train
@@ -260,6 +262,21 @@ def test_evaluation_is_stored_and_reported(evaluated, reports):
     assert written.count("\n| 19 |") + written.count("\n| 20 |") >= 10  # bins of ~192 / 10 shots
 
 
+def test_evaluation_compares_with_the_training_rate_and_statsbombs_xg(evaluated):
+    test = evaluated["metrics"]["test"]
+    shots = make_shots()
+    shots = shots[shots["match_id"].isin(test["match_ids"])]
+    goal = shots["is_goal"].to_numpy()
+    baseline = float(evaluated["baseline_xg"])
+    assert abs(goal.mean() - baseline) > 0.01  # or the test set's own rate would pass too
+    for name, xg in (
+        ("baseline", np.full(len(shots), baseline)),
+        ("statsbomb", shots["statsbomb_xg"].to_numpy()),
+    ):
+        found = {k: test["metrics"][name][k] for k in ("log_loss", "brier", "roc_auc", "mean_xg")}
+        assert found == pytest.approx(summary(goal, xg)), name
+
+
 def test_the_report_can_be_written_again_from_the_registry(evaluated, reports):
     assert evaluation_report(evaluated) == (reports / "evaluation.md").read_text()
 
@@ -317,6 +334,29 @@ def test_activation_leaves_exactly_one_active_model(evaluated, league, engine):
     registry.activate(league, engine, evaluated["model_version"])
     assert rows(engine, active) == [(evaluated["model_version"],)]
     assert repository.data_version(engine) != before
+
+
+@pytest.mark.parametrize(
+    ("content", "message"), [(None, "not found"), (b"broken", "SHA-256 differs")]
+)
+def test_a_model_without_its_artifact_does_not_replace_the_active_one(
+    evaluated, league, engine, content, message
+):
+    path = league.model_dir / evaluated["artifact_path"]
+    good = path.read_bytes()
+    with engine.begin() as conn:
+        conn.execute(text("UPDATE ml.model_registry SET is_active = false"))
+        conn.execute(
+            text("UPDATE ml.model_registry SET is_active = true WHERE model_version = 'same'")
+        )
+    try:
+        path.unlink() if content is None else path.write_bytes(content)
+        with pytest.raises(ModelError, match=message):
+            registry.activate(league, engine, evaluated["model_version"])
+    finally:
+        path.write_bytes(good)
+    active = "SELECT model_version FROM ml.model_registry WHERE is_active"
+    assert rows(engine, active) == [("same",)]
 
 
 # Scoring

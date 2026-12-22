@@ -23,6 +23,7 @@ from goallens.transform import (
     run_transform,
 )
 from tests.integration.conftest import latest_results, rows
+from tests.integration.test_repository import add_run, undo_results  # noqa: F401  (fixture)
 
 pytestmark = pytest.mark.integration
 
@@ -206,6 +207,25 @@ def test_marts_ask_for_a_transform_when_no_core_build_is_recorded(built, engine,
         with engine.begin() as conn:
             conn.execute(text("DROP TABLE meta.dq_results"))
             conn.execute(text("ALTER TABLE meta.dq_results_away RENAME TO dq_results"))
+
+
+def test_marts_are_recorded_under_the_load_that_core_read(
+    built,
+    engine,
+    settings,
+    undo_results,  # noqa: F811
+):
+    """A newer load that was not transformed yet is not what the marts show."""
+    core = "SELECT DISTINCT run_id FROM meta.dq_results WHERE step = 'core'"
+    [(core_run,)] = rows(engine, core)
+    last = rows(engine, "SELECT max(id) FROM meta.dq_results")[0][0]
+    with engine.begin() as conn:
+        add_run(conn, "success")
+    newest = "SELECT run_id FROM meta.pipeline_runs ORDER BY started_at DESC LIMIT 1"
+    assert rows(engine, newest) != [(core_run,)]
+    assert run_marts(settings, engine) == 0
+    recorded = "SELECT DISTINCT run_id FROM meta.dq_results WHERE id > :last"
+    assert rows(engine, recorded, last=last) == [(core_run,)]
 
 
 def test_score_mismatch_fails_the_build_and_is_recorded(built, engine, settings):

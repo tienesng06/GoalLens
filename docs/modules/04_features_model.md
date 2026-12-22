@@ -247,6 +247,21 @@ Mỗi dòng đã được chạy thật trên một bản sao của code, với 
 | 13. Mart bỏ điều kiện `is_active` | Build marts fail, 8 test lỗi theo |
 | 14. `marts` không kiểm `core_invocation_id` | Test transform lại mà chưa score fail |
 
+Reviewer cài thêm 7 lỗi mà cả 205 test lúc đó vẫn xanh. Sau khi bổ sung, bộ test có 210 test và mỗi lỗi làm
+đỏ ít nhất một test:
+
+| Lỗi reviewer cài | Test bắt được |
+|---|---|
+| Baseline lấy tỉ lệ bàn của chính tập test | `test_evaluation_compares_with_the_training_rate_and_statsbombs_xg` |
+| Dự đoán "StatsBomb" bị thay bằng dự đoán của mô hình | Cùng test đó |
+| CI 95% thành khoảng 5–95 | `test_interval_leaves_out_two_and_a_half_percent_on_each_side` |
+| Trang đảo "Tốt hơn" và "Kém hơn" | `test_the_page_shows_the_registered_test_metrics`, nay có đủ ba trường hợp |
+| `Right Foot` thành `other` | dbt unit test `assist_type_priority_and_body_part` |
+| `activate` không kiểm artifact | `test_a_model_without_its_artifact_does_not_replace_the_active_one` |
+| Marts ghi `run_id` của lần load mới nhất | `test_marts_are_recorded_under_the_load_that_core_read` |
+
+Bài học: test chỉ so kết quả với chính công thức của code, hoặc chỉ kiểm có đủ tên cột, thì không thấy số sai.
+
 Lỗi tìm ra khi review và khi viết test cho trang, đã sửa:
 - Đổi công thức hình học thì artifact cũ vẫn được dùng với feature mới.
 - PostgreSQL không giữ thứ tự khóa của `jsonb`, nên bảng đọc từ registry bị đảo dòng.
