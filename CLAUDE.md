@@ -14,7 +14,7 @@ first, football analytics second. [SPEC.md](SPEC.md) is the reference for design
   SPEC.md in the same commit as an agreed change.
 - PostgreSQL, dbt, Airflow and Streamlit are fixed choices.
 - Reply to the owner in Vietnamese. Code, comments, commits, README and SPEC are in English.
-  `docs/modules/` is in Vietnamese.
+  `docs/modules/` and `docs/plans/` are in Vietnamese.
 
 ## Session roles
 
@@ -66,6 +66,9 @@ keeps it up to date; the reviewer only reads it.
 - Mark a task done only after its tests pass. Name the commit or the command that proves it.
 - Rewrite, do not append. It describes now, not history: git keeps the history, SPEC.md the design,
   and `docs/modules/` the explanations. Link to them instead of repeating them.
+- An approved plan is saved in `docs/plans/<milestone>.md` (for example `docs/plans/m2.md`), with
+  the owner's required changes merged in so no superseded part remains. The handoff only links to
+  it. When a decision changes the plan, edit the plan file in the same commit.
 - Keep it under about 100 lines. When a milestone ends, reduce it to one row in the table and clear
   the "In progress" section.
 - If it disagrees with the code, the code is right: fix the file.
@@ -73,8 +76,8 @@ keeps it up to date; the reviewer only reads it.
 ## Milestone checklist
 
 1. Read the milestone in SPEC §15 and the sections it depends on.
-2. Agree on a short plan, record it in `docs/handoff.md`, then implement with tests. Update the file
-   after each finished task.
+2. Agree on a short plan, save it in `docs/plans/<milestone>.md` and link it from
+   `docs/handoff.md`, then implement with tests. Update the handoff after each finished task.
 3. Verify every acceptance criterion by running it, on real data where the spec says so.
 4. Run `make lint` and `make test`.
 5. Review the diff for bugs and for unnecessary complexity (see Skills).
