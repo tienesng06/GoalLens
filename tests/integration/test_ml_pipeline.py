@@ -155,6 +155,15 @@ def test_training_and_experiments_do_not_depend_on_the_test_rows(trained, league
     assert all(f"`{name}`" in written for name in shot_features.EXPERIMENTS)
 
 
+def test_scope_decides_what_is_loaded_not_what_is_learned(trained, league, engine, reports):
+    """With SCOPE alone the made-up season would be out of reach: no match to split."""
+    other = league.model_copy(update={"scope": "11:27"})
+    assert run_train(other, engine) == trained
+    assert run_experiment(other, engine, reports) == run_experiment(league, engine, reports)
+    with pytest.raises(ModelError, match="too few to split"):
+        run_train(league.model_copy(update={"train_scope": "11:27"}), engine)
+
+
 def test_training_again_changes_nothing_and_restores_a_lost_artifact(trained, league, engine):
     path = league.model_dir / trained["artifact_path"]
     before = path.read_bytes()

@@ -726,7 +726,11 @@ and **npxG** (non-penalty xG) separately.
 - The evaluated artifact is the one used: no refit on training + validation.
 - Report shots, goals and goal rate per partition.
 - Rolling-origin evaluation to show stability across the season: optional, not done in M4.
-- Phase 2: add a leave-one-league-out check for generalisation across competitions.
+- Matches of leagues outside the training scope are the only clean test data left. No metric of the
+  model is computed on them without the owner's decision; a leave-one-league-out check would open them
+  all, so it is a future extension (§17).
+- Training scope: `TRAIN_SCOPE`, separate from `SCOPE` (what is loaded). It is part of the model version, so
+  loading more leagues neither changes the model nor stops `goallens train` from restoring it.
 - Seed: `RANDOM_SEED` from config, recorded in the registry.
 
 ### 10.6 Class imbalance and calibration
@@ -907,6 +911,8 @@ STATSBOMB_BASE_URL=https://raw.githubusercontent.com/statsbomb/open-data
 STATSBOMB_COMMIT_SHA=4b73468fc5b0f1950f9f66fada70ad3a4f9327cb
 # Comma-separated competition_id:season_id pairs
 SCOPE=2:27
+# The seasons the xG model learns from; part of the model version
+TRAIN_SCOPE=2:27
 
 DATA_ROOT=./data
 MODEL_DIR=./models
@@ -1032,6 +1038,7 @@ and an unknown JSON key (to exercise drift detection).
 7. Expected points (xPts), simulated from shot-level xG.
 8. International tournaments with complete data (World Cup 2018/2022, Euro 2020/2024).
 9. Containerised deployment of the dashboard.
+10. Leave-one-league-out check of the model. It uses up the other leagues as clean test data (§10.5).
 
 ---
 

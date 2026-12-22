@@ -138,11 +138,11 @@ def _metrics(pipeline: Pipeline, train: pd.DataFrame, validation: pd.DataFrame) 
 def run_train(
     settings: Settings, engine: Engine, features: tuple[str, ...] = shot_features.FEATURES
 ) -> dict:
-    """Train on the configured scope and register the model; return its registry entry.
+    """Train on TRAIN_SCOPE and register the model; return its registry entry.
 
     The same inputs give the same version, which is then left as it is (see registry.save).
     """
-    scope = scope_keys(settings.competition_seasons)
+    scope = scope_keys(settings.training_seasons)
     with pipeline_lock(engine) as conn:
         passed_core_build(conn)
         split = find_split(conn, scope)

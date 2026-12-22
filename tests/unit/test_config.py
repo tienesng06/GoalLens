@@ -13,9 +13,16 @@ def test_scope_keeps_competition_and_season_together():
 
 
 @pytest.mark.parametrize("value", ["", "27", "2:27,", "a:b", "2:27:1"])
-def test_invalid_scope_is_rejected(value):
+@pytest.mark.parametrize("name", ["scope", "train_scope"])
+def test_invalid_scope_is_rejected(name, value):
     with pytest.raises(ValidationError, match="competition_id:season_id"):
-        make_settings(scope=value)
+        make_settings(**{name: value})
+
+
+def test_loading_more_leagues_does_not_change_the_training_scope(monkeypatch):
+    monkeypatch.delenv("TRAIN_SCOPE", raising=False)
+    settings = make_settings(scope="2:27,11:27")
+    assert settings.training_seasons == (CompetitionSeason(2, 27),)
 
 
 @pytest.mark.parametrize("value", ["master", "4b73468"])

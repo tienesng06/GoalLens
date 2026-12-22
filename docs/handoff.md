@@ -25,7 +25,8 @@ owner before part C.
 | Task | State |
 |---|---|
 | A1 Plan saved | Done |
-| A2 `TRAIN_SCOPE` | Next |
+| A2 `TRAIN_SCOPE` | Done |
+| A3 Ranking rule per league | Next |
 
 A6 waits for the owner to free disk space (about 25 GB needed).
 

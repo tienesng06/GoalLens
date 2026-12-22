@@ -81,7 +81,7 @@ def report(rows: list[dict], split, seed: int) -> str:
 
 def run_experiment(settings: Settings, engine: Engine, report_dir: Path) -> list[dict]:
     """Try the optional features and write experiments.md; FEATURES is then edited by hand."""
-    scope = scope_keys(settings.competition_seasons)
+    scope = scope_keys(settings.training_seasons)
     with pipeline_lock(engine) as conn:
         passed_core_build(conn)
         split = find_split(conn, scope)

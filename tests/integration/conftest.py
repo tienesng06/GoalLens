@@ -76,6 +76,7 @@ def settings(test_db_url, tmp_path_factory):
         "data_root": tmp_path_factory.mktemp("data"),
         "statsbomb_commit_sha": "a" * 40,
         "scope": "2:27",
+        "train_scope": "2:27",
         "postgres_db": test_db_url.database,
     }
     return get_settings().model_copy(update=values)

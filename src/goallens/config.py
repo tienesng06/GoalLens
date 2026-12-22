@@ -45,12 +45,15 @@ class Settings(BaseSettings):
         default="4b73468fc5b0f1950f9f66fada70ad3a4f9327cb", pattern=r"^[0-9a-f]{40}$"
     )
     scope: str = "2:27"
+    # What goallens train and experiment learn from. Apart from scope, because it is part of the
+    # model version: loading another league must not rename the model.
+    train_scope: str = "2:27"
 
     data_root: Path = Path("data")
     model_dir: Path = Path("models")
     random_seed: int = 42
 
-    @field_validator("scope")
+    @field_validator("scope", "train_scope")
     @classmethod
     def _scope_is_valid(cls, value: str) -> str:
         parse_scope(value)
@@ -59,6 +62,10 @@ class Settings(BaseSettings):
     @property
     def competition_seasons(self) -> tuple[CompetitionSeason, ...]:
         return parse_scope(self.scope)
+
+    @property
+    def training_seasons(self) -> tuple[CompetitionSeason, ...]:
+        return parse_scope(self.train_scope)
 
     @property
     def database_url(self) -> URL:
