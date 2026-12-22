@@ -3,12 +3,23 @@
 A football data platform on PostgreSQL. It ingests StatsBomb open event data, models it into a
 tested warehouse, and uses that warehouse for an expected goals (xG) model and a dashboard.
 
-**Status:** Milestone 3 of 6. Premier League 2015/16 (380 matches, 1.31 M events, 9,908 shots) is
-loaded, modelled with dbt into tested staging, core and mart layers, and shown in a six-page
-dashboard. The computed league table matches the official one. The xG shown is StatsBomb's own;
-GoalLens' model is next. See [SPEC.md](SPEC.md) for the full design and roadmap.
+**Status:** Milestone 4 of 6. Premier League 2015/16 (380 matches, 1.31 M events, 9,908 shots) is
+loaded, modelled with dbt into tested staging, core and mart layers, scored by GoalLens' own xG
+model, and shown in a seven-page dashboard. The computed league table matches the official one. See
+[SPEC.md](SPEC.md) for the full design and roadmap.
 
-![League Analysis page: league table next to the ranking by xG difference](docs/modules/img/m3_league_analysis.png)
+The model is a logistic regression, measured once on the last 57 matches of the season. It is clearly
+better than a constant goal rate and not as good as StatsBomb's own xG:
+
+| Test set, 1,551 shots | Log loss | Brier | ROC-AUC |
+|---|---|---|---|
+| Baseline (goal rate) | 0.327 | 0.091 | 0.500 |
+| GoalLens model | 0.281 | 0.080 | 0.767 |
+| StatsBomb xG | 0.269 | 0.076 | 0.788 |
+
+Confidence intervals, reliability and error analysis: [reports/evaluation.md](reports/evaluation.md).
+
+![League Analysis page: league table next to the ranking by xG difference](docs/modules/img/m4_league_analysis.png)
 
 ## Setup
 
@@ -41,16 +52,36 @@ the list of known JSON key paths used for schema-drift detection. Each load is r
 
 ```bash
 make transform  # dbt build of staging and core with their tests (~25 s)
-make marts      # dbt build of the marts with theirs (~4 s)
+make score      # xG of every shot from the active model, if there is one (~3 s)
+make marts      # dbt build of the marts with their tests (~5 s)
+make pipeline   # extract, load, transform, score and marts, stopping at the first failure
 make dbt-docs   # generate the dbt docs and serve the lineage on http://localhost:8080
 ```
 
-Both record every result in `meta.dq_results` and exit non-zero if an error-level test fails;
-warnings do not stop them. `make marts` refuses to run on a failed transform. To run dbt by hand:
-`cd dbt/goallens && uv run --env-file ../../.env dbt build --profiles-dir .`. `make test` also runs the dbt build, on
-synthetic fixtures in the throwaway `<db>_test` database.
+`transform` and `marts` record every result in `meta.dq_results` and exit non-zero if an error-level
+test fails; warnings do not stop them. `score` and `marts` refuse to run on a failed transform, and
+`marts` also when the active model has not scored the latest one. dbt run by hand skips these checks
+and records nothing, so use it only to work on single models:
+`cd dbt/goallens && uv run --env-file ../../.env dbt build --profiles-dir . --select <model>`.
+`make test` also runs the dbt builds, on synthetic fixtures in the throwaway `<db>_test` database.
 
 After pulling a change that adds a migration, run `make migrate` before `make transform`.
+
+## Train a model
+
+Without an active model the marts use StatsBomb's xG.
+
+```bash
+make train                                   # register a model, inactive; prints its version
+uv run goallens model evaluate <version>     # measure it on the test matches, write reports/evaluation.md
+uv run goallens model activate <version>
+make score marts                             # use it
+```
+
+The same data, parameters and packages give the same version, so `make train` on a fresh clone gives
+the model described above; its artifact is not in the repository. `evaluate` refuses a second
+version on test matches that were already used, and code with uncommitted changes. `uv run goallens
+model experiment` tries optional features on the validation matches only.
 
 ## Dashboard
 
@@ -58,9 +89,10 @@ After pulling a change that adds a migration, run `make migrate` before `make tr
 make app        # http://localhost:8501, reachable from this machine only
 ```
 
-Pages: Overview, Match Explorer, Player Analysis, Club Analysis, League Analysis and Data Quality.
-The interface is in Vietnamese. It reads the marts, refreshes after every load or transform, and
-warns when the latest build failed or is older than the latest load.
+Pages: Overview, Match Explorer, Player Analysis, Club Analysis, League Analysis, Model
+Evaluation and Data Quality. The interface is in Vietnamese. It reads the marts and
+the model registry, refreshes after every command that changes them, and warns when the latest build
+failed, when the marts are out of date, or when they do not use the active model.
 
 ## Documentation
 

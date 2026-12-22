@@ -10,6 +10,7 @@ và có test.
 | [01_extract_raw.md](01_extract_raw.md) | Tải dữ liệu theo commit, nạp raw theo trận, sổ sách run, drift | Xong |
 | [02_staging_core.md](02_staging_core.md) | dbt staging và core, số phút thi đấu, gắn cờ dữ liệu, `dq_results` | Xong |
 | [03_marts_dashboard.md](03_marts_dashboard.md) | Marts, đối chiếu bảng chính thức, dashboard 6 trang | Xong |
+| [04_features_model.md](04_features_model.md) | Feature, mô hình xG, đánh giá trên tập test, registry, chấm điểm theo lô | Xong |
 
 ## Cấu trúc chung của mỗi file
 
