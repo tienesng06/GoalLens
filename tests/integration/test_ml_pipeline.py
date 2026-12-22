@@ -202,6 +202,12 @@ def test_an_artifact_that_does_not_match_its_entry_is_refused(trained, league, c
         registry.load_artifact(league.model_dir, trained | change)
 
 
+def test_a_model_is_not_given_features_made_by_other_code(trained, league, monkeypatch):
+    monkeypatch.setattr(shot_features, "FEATURE_CODE_VERSION", 99)
+    with pytest.raises(ModelError, match="feature code"):
+        registry.load_artifact(league.model_dir, trained)
+
+
 # Evaluation and activation
 
 

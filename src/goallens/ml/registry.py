@@ -18,7 +18,7 @@ from sqlalchemy import Connection, Engine, text
 
 from goallens.config import Settings
 from goallens.load import pipeline_lock
-from goallens.ml import ModelError
+from goallens.ml import ModelError, shot_features
 
 logger = logging.getLogger(__name__)
 
@@ -123,6 +123,10 @@ def load_artifact(model_dir: Path, entry: dict) -> Pipeline:
         raise ModelError(
             f"{name} was trained with scikit-learn {trained_with}, {installed} is installed; "
             "train a new model"
+        )
+    if entry["metrics"]["feature_code_version"] != shot_features.FEATURE_CODE_VERSION:
+        raise ModelError(
+            f"{name} was trained with other feature code than the current one; train a new model"
         )
     pipeline = joblib.load(io.BytesIO(data))
     if list(pipeline.feature_names_in_) != entry["feature_list"]:

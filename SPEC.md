@@ -739,8 +739,8 @@ all.
 
 - Artifact saved with joblib under `MODEL_DIR`, with its SHA-256 recorded in `ml.model_registry`
   alongside feature list, scope, split, metrics and package versions.
-- The predictor refuses to load an artifact whose checksum, feature list or scikit-learn version
-  does not match its registry entry. The checksum is verified before the file is unpickled.
+- The predictor refuses to load an artifact whose checksum, feature list, feature code version or
+  scikit-learn version does not match its registry entry. The checksum is verified before the file is unpickled.
 - `model_version` is `logreg-` + a hash of everything that decides the model: the raw input rows,
   targets, training penalties, feature list, parameters, cutoffs, scope, seed, package versions and
   `FEATURE_CODE_VERSION`. Computed distances and angles are left out: their last bit differs between
