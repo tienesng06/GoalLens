@@ -38,8 +38,8 @@ BASE_FEATURES = (
 )
 # Tried one at a time in this order, by the rule in experiment.py.
 EXPERIMENTS = ("one_on_one", "technique", "assist_type", "score_diff_before_shot")
-# What goallens train uses.
-FEATURES = BASE_FEATURES
+# What goallens train uses: the base set and what reports/experiments.md kept.
+FEATURES = (*BASE_FEATURES, "technique", "assist_type")
 
 
 def distance_to_goal(x, y):
