@@ -1,0 +1,159 @@
+"""What every page shares: database reads, the frame with its messages, labels and pickers."""
+
+from collections.abc import Callable
+from pathlib import Path
+
+import pandas as pd
+import streamlit as st
+from psycopg.errors import UndefinedTable
+from sqlalchemy import Engine
+from sqlalchemy.exc import OperationalError, ProgrammingError
+
+from goallens.db import repository
+from goallens.db.engine import make_engine
+
+LOGO = Path(__file__).parents[1] / "assets" / "statsbomb_logo.png"
+SOURCE_URL = "https://github.com/statsbomb/open-data"
+
+# Chart colours, for the light theme set in .streamlit/config.toml.
+BLUE, INK, GREY, GRID = "#257de0", "#191919", "#666666", "#c2c2c2"
+
+UNAVAILABLE = {
+    "single_club": "chỉ có các trận của một câu lạc bộ",
+    "sparse": "quá ít trận so với cả mùa",
+}
+
+
+# Reading
+
+
+@st.cache_resource
+def get_engine() -> Engine:
+    return make_engine()
+
+
+@st.cache_data(show_spinner=False, max_entries=500)
+def _cached(query_name: str, version: tuple, *args: object):
+    return getattr(repository, query_name)(get_engine(), *args)
+
+
+def read(query: Callable, *args: object):
+    """Run a repository query, cached until the next load or transform."""
+    # Streamlit cannot hash a function, so its name is the key.
+    return _cached(query.__name__, repository.data_version(get_engine()), *args)
+
+
+# Frame
+
+
+def build_problems(build: pd.DataFrame) -> list[str]:
+    """What a failed build did to the tables, in words; empty when it succeeded."""
+    bad = build[build["status"].isin(["fail", "error", "skipped"])]
+    if (bad["resource_type"] == "invocation").any():
+        return [
+            "dbt dừng mà không ghi kết quả, nên không biết bảng nào đã đổi và bảng nào chưa. "
+            f"Chi tiết: {bad['message'].iloc[0]}"
+        ]
+    failed = bad[bad["status"] != "skipped"]
+    tests = failed[failed["resource_type"] == "test"]
+    kept = bad[bad["resource_type"].isin(["model", "seed"])]
+    problems = []
+    if one_table := sorted(set(tests["model"].dropna())):
+        problems.append(f"Đã bị thay bằng dữ liệu không qua được test: {', '.join(one_table)}.")
+    if several := sorted(tests.loc[tests["model"].isna(), "node_name"]):
+        problems.append(
+            f"Test đọc nhiều bảng bị fail, các bảng đó đã bị thay: {', '.join(several)}."
+        )
+    if unit_tests := sorted(failed.loc[failed["resource_type"] == "unit_test", "node_name"]):
+        problems.append(f"Unit test bị fail, model của nó không được build: {unit_tests}.")
+    if names := sorted(kept["node_name"]):
+        problems.append(
+            f"Không được build lại, vẫn là bảng cũ (nếu đã có): {', '.join(names)}. "
+            "Số liệu có thể lệch với các bảng mới."
+        )
+    return problems
+
+
+def _attribution() -> None:
+    with st.sidebar:
+        if LOGO.exists():
+            st.image(str(LOGO))
+        st.markdown(f"Data: [StatsBomb Open Data]({SOURCE_URL})")
+        if not LOGO.exists():
+            st.warning("Thiếu logo StatsBomb (app/assets/statsbomb_logo.png), xem SPEC §3.2.")
+
+
+def _warnings() -> None:
+    build = read(repository.latest_build)
+    if problems := build_problems(build):
+        when = build["executed_at"].max()
+        st.error(
+            f"**Build gần nhất ({when:%Y-%m-%d %H:%M %Z}) thất bại.** Xem trang Data Quality.\n\n"
+            + "\n".join(f"- {p}" for p in problems)
+        )
+    freshness = read(repository.freshness)
+    if not freshness.empty and freshness["not_built"].item():
+        st.warning("Có lần load mới hơn build gần nhất. Chạy `make transform` để cập nhật số liệu.")
+
+
+def page_frame(run: Callable[[], None]) -> None:
+    """Show the attribution and warnings, then the page; turn database errors into advice."""
+    _attribution()
+    try:
+        _warnings()
+        run()
+    except OperationalError:
+        st.error("Không kết nối được database. Chạy `make up` rồi tải lại trang.")
+    except ProgrammingError as error:
+        if not isinstance(error.orig, UndefinedTable):
+            raise
+        st.warning(
+            "Chưa có dữ liệu để hiển thị. Chạy `make transform` "
+            "(lần đầu: `make migrate extract load transform`)."
+        )
+
+
+# Labels and pickers
+
+
+def xg_label(source: str | None) -> str:
+    """The name of the xG in use, from mart_match_shots.xg_source. Never write it by hand."""
+    if source in (None, "statsbomb"):
+        return "xG (StatsBomb, tạm thời)"
+    return f"xG (mô hình {source})"
+
+
+def pick_season(seasons: pd.DataFrame) -> pd.Series:
+    """The chosen row of a table with competition_name and season_name."""
+    labels = seasons["competition_name"] + " " + seasons["season_name"]
+    chosen = st.selectbox("Mùa giải", seasons.index, format_func=labels.get)
+    return seasons.loc[chosen]
+
+
+def loaded_seasons() -> pd.DataFrame:
+    """Seasons with matches; stops the page when there is none."""
+    seasons = read(repository.coverage)
+    seasons = seasons[seasons["matches_loaded"] > 0]
+    if seasons.empty:
+        st.info("Chưa có trận nào được nạp. Chạy `make extract load transform`.")
+        st.stop()
+    return seasons
+
+
+def show_unavailable(available: pd.DataFrame) -> None:
+    """List the loaded seasons that are not in `available`, with the reason."""
+    keys = set(zip(available["competition_id"], available["season_id"], strict=True))
+    for season in loaded_seasons().itertuples():
+        if (season.competition_id, season.season_id) not in keys:
+            st.info(
+                f"{season.competition_name} {season.season_name} không khả dụng: "
+                f"{UNAVAILABLE[season.coverage_class]} ({season.matches_loaded} trận đã nạp)."
+            )
+
+
+def show_table(data: pd.DataFrame, columns: dict[str, str], decimals: int = 2) -> None:
+    """Show the given columns under Vietnamese names; numbers are rounded only here."""
+    table = data[list(columns)].rename(columns=columns)
+    floats = table.select_dtypes("float").columns
+    formats = {c: st.column_config.NumberColumn(format=f"%.{decimals}f") for c in floats}
+    st.dataframe(table, hide_index=True, width="stretch", column_config=formats)

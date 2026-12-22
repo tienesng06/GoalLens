@@ -1,0 +1,229 @@
+"""Dashboard pages on the synthetic fixtures, through Streamlit's AppTest (M3).
+
+AppTest.switch_page runs a page file directly, without the entry point. So the shared frame is
+tested on its own and through the entry point's default page, and each page's content alone.
+"""
+
+from pathlib import Path
+
+import pytest
+import streamlit as st
+from sqlalchemy import text
+from streamlit.testing.v1 import AppTest
+
+from goallens.config import get_settings
+from goallens.db import repository
+from tests.integration.test_repository import (
+    add_run,
+    insert_result,
+    undo_results,  # noqa: F401  (fixture)
+)
+
+pytestmark = pytest.mark.integration
+
+APP = Path(__file__).parents[2] / "app"
+PAGES = sorted(p.name for p in (APP / "pages").glob("*.py"))
+
+
+def forget():
+    """Settings and Streamlit caches outlive a test; drop them."""
+    get_settings.cache_clear()
+    st.cache_data.clear()
+    st.cache_resource.clear()
+
+
+@pytest.fixture(autouse=True)
+def use_test_database(monkeypatch, test_db_url):
+    monkeypatch.setenv("POSTGRES_DB", test_db_url.database)
+    forget()
+    yield
+    forget()
+
+
+def run_page(name) -> AppTest:
+    app = AppTest.from_file(str(APP / "pages" / name), default_timeout=30).run()
+    assert not app.exception
+    return app
+
+
+def run_entry() -> AppTest:
+    app = AppTest.from_file(str(APP / "streamlit_app.py"), default_timeout=30).run()
+    assert not app.exception
+    return app
+
+
+def frame_script():
+    import streamlit as st
+
+    from components.common import page_frame, read
+    from goallens.db import repository
+
+    def page():
+        read(repository.coverage)
+        st.title("page content")
+
+    page_frame(page)
+
+
+def run_frame() -> AppTest:
+    app = AppTest.from_function(frame_script, default_timeout=30).run()
+    assert not app.exception
+    return app
+
+
+def words(elements) -> str:
+    return "\n".join(e.value for e in elements)
+
+
+def shown_names(app) -> list[list[str]]:
+    return [list(d.value.columns) for d in app.dataframe]
+
+
+# Frame
+
+
+def test_frame_shows_attribution_and_the_page(built):
+    app = run_frame()
+    assert "StatsBomb Open Data" in words(app.sidebar.markdown)
+    assert app.title[0].value == "page content"
+    assert not app.error and not app.main.warning
+
+
+def test_frame_explains_a_lost_connection(built, monkeypatch):
+    monkeypatch.setenv("POSTGRES_PORT", "1")
+    forget()
+    app = run_frame()
+    assert "make up" in words(app.error)
+    assert "StatsBomb Open Data" in words(app.sidebar.markdown)
+    assert not app.title
+
+
+def test_frame_explains_missing_marts(built, engine):
+    with engine.begin() as conn:
+        conn.execute(text("ALTER SCHEMA marts RENAME TO marts_away"))
+    try:
+        app = run_frame()
+    finally:
+        with engine.begin() as conn:
+            conn.execute(text("ALTER SCHEMA marts_away RENAME TO marts"))
+    assert "make transform" in words(app.main.warning)
+    assert not app.title
+
+
+def test_frame_reports_a_build_without_results(built, engine, undo_results):  # noqa: F811
+    with engine.begin() as conn:
+        insert_result(conn)
+    app = run_frame()
+    assert "thất bại" in words(app.error) and "không biết bảng nào" in words(app.error)
+    assert app.title[0].value == "page content"
+
+
+def test_frame_warns_about_a_load_newer_than_the_build(built, engine, undo_results):  # noqa: F811
+    with engine.begin() as conn:
+        add_run(conn, "success")
+    assert "load mới hơn build" in words(run_frame().main.warning)
+
+
+def test_entry_point_wraps_the_default_page_in_the_frame(built, monkeypatch):
+    app = run_entry()
+    assert app.title[0].value == "GoalLens"
+    assert "StatsBomb Open Data" in words(app.sidebar.markdown)
+    monkeypatch.setenv("POSTGRES_PORT", "1")
+    forget()
+    assert "make up" in words(run_entry().error)
+
+
+# Pages, sparse season
+
+
+@pytest.mark.parametrize("name", PAGES)
+def test_page_renders_on_a_sparse_season(built, name):
+    assert run_page(name).title
+
+
+def test_overview_names_the_xg_source_and_the_partial_season(built):
+    app = run_page("overview.py")
+    assert "xG (StatsBomb, tạm thời)" in words(app.info)
+    assert "không đủ trận" in words(app.warning)
+    assert app.metric[2].value == "6"
+
+
+def test_match_explorer_filters_shots(built):
+    app = run_page("match_explorer.py")
+    app.selectbox[1].select(9000002).run()
+    assert len(app.dataframe[-1].value) == 3
+    assert "tọa độ ngoài sân (120.2; 1)" in words(app.caption)
+
+    app.selectbox[2].select("Home FC").run()
+    assert app.dataframe[-1].value["Cầu thủ"].tolist() == ["Player 1007", "Player 2016"]
+    app.multiselect[0].select("Corner").run()
+    assert app.dataframe[-1].value["Cầu thủ"].tolist() == ["Player 1007"]
+
+    app.selectbox[2].select("Away FC").run()
+    assert not app.exception
+
+
+def test_a_sparse_season_shows_player_shots_but_no_season_totals(built):
+    app = run_page("player_analysis.py")
+    assert "Chỉ gồm 2 trận đã nạp" in words(app.warning)
+    assert not app.metric
+    pick(app.selectbox[1], "Player 2016 — Home FC").run()
+    assert app.dataframe[-1].value["Đội"].tolist() == ["Home FC"]
+    pick(app.selectbox[1], "Player 2016 — Away FC").run()
+    assert "Không có cú sút nào" in words(app.info)
+
+
+@pytest.mark.parametrize("name", ["club_analysis.py", "league_analysis.py"])
+def test_club_and_league_pages_say_why_a_season_is_missing(built, name):
+    app = run_page(name)
+    assert "Chưa có mùa nào đủ trận" in app.info[0].value
+    assert "Premier League 2015/2016 không khả dụng: quá ít trận" in app.info[1].value
+    assert not app.selectbox
+
+
+def test_data_quality_shows_every_test(built, engine):
+    app = run_page("data_quality.py")
+    shown = app.dataframe[1].value
+    assert len(shown) == len(repository.latest_build(engine))
+    row = shown[shown["Tên"] == "assert_score_reconciles"]
+    assert row["Model"].tolist() == ["nhiều model"]
+
+
+# Pages, full season (from here on the fixture season is full)
+
+
+def pick(selectbox, label):
+    """Select by the text the user sees."""
+    return selectbox.set_value(selectbox.options.index(label))
+
+
+def test_player_page_shows_both_teams_of_a_player(full_season):
+    app = run_page("player_analysis.py")
+    pick(app.selectbox[1], "Player 2016 — Home FC").run()
+    assert not app.exception
+    assert "Mùa này cũng đá cho Away FC" in words(app.info)
+    per_90 = app.dataframe[0].value
+    assert sorted(zip(per_90["Đội"], per_90["Cú sút"], strict=True)) == [
+        ("Away FC", 0),
+        ("Home FC", 1),
+    ]
+    assert "Mẫu nhỏ" in words(app.warning)
+    assert "Chỉ gồm" not in words(app.warning)
+
+
+def test_club_page_follows_the_chosen_club(full_season):
+    app = run_page("club_analysis.py")
+    assert app.metric[0].value == "1"  # Away FC, first by name
+    app.selectbox[1].select(101).run()
+    assert not app.exception
+    assert app.metric[0].value == "4"
+    sides = app.dataframe[0].value
+    assert sides["Bàn − xG"].round(2).tolist() == [1.48, 0.84]
+    assert sides["Cách đọc"].tolist() == ["dương là tốt", "dương là xấu"]
+
+
+def test_league_page_shows_the_table(full_season):
+    app = run_page("league_analysis.py")
+    table = app.dataframe[0].value
+    assert table["Câu lạc bộ"].tolist() == ["Home FC", "Away FC"]
+    assert table["Điểm"].tolist() == [4, 1]

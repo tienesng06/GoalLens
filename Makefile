@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := help
-.PHONY: help setup up down migrate extract load transform dbt-docs lint format test
+.PHONY: help setup up down migrate extract load transform dbt-docs app lint format test
 
 help: ## Show available commands
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "%-10s %s\n", $$1, $$2}'
@@ -32,6 +32,9 @@ transform: .env ## Build and test the dbt models; record results in meta.dq_resu
 dbt-docs: .env ## Generate the dbt docs and serve them on http://localhost:8080
 	cd dbt/goallens && uv run --env-file ../../.env dbt docs generate --profiles-dir .
 	cd dbt/goallens && uv run --env-file ../../.env dbt docs serve --profiles-dir . --host 127.0.0.1
+
+app: .env ## Open the dashboard on http://localhost:8501
+	uv run streamlit run app/streamlit_app.py
 
 lint: ## Check style and formatting
 	uv run ruff check .

@@ -11,7 +11,10 @@ from sqlalchemy import Engine, text
 
 def _read(engine: Engine, sql: str, **params: object) -> pd.DataFrame:
     with engine.connect() as conn:
-        return pd.read_sql(text(sql), conn, params=params)
+        try:
+            return pd.read_sql(text(sql), conn, params=params)
+        except pd.errors.DatabaseError as error:
+            raise error.__cause__ or error from None  # pandas wraps SQLAlchemy's own error
 
 
 # Runs, build results and data quality

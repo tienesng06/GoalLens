@@ -1,0 +1,65 @@
+"""Overview: what is loaded, how fresh it is and where the xG comes from."""
+
+import streamlit as st
+
+from components.common import loaded_seasons, read, show_table, xg_label
+from goallens.db import repository
+
+st.title("GoalLens")
+seasons = loaded_seasons()
+source = read(repository.xg_source)
+
+st.info(
+    f"Nguồn xG đang dùng: **{xg_label(source)}**. xG là xác suất thành bàn do mô hình ước lượng "
+    "cho từng cú sút, không phải số đo."
+    + (" GoalLens chưa có mô hình riêng." if source == "statsbomb" else "")
+)
+
+matches, goals = seasons["matches_loaded"].sum(), seasons["goals"].sum()
+columns = st.columns(5)
+columns[0].metric("Trận", f"{matches:,}")
+columns[1].metric("Sự kiện", f"{seasons['events'].sum():,}")
+columns[2].metric("Cú sút", f"{seasons['shots'].sum():,}")
+columns[3].metric("Bàn thắng", f"{goals:,}", help="Gồm cả phản lưới, không gồm luân lưu.")
+columns[4].metric("Bàn mỗi trận", f"{goals / matches:.2f}")
+
+st.subheader("Độ phủ dữ liệu")
+show_table(
+    seasons,
+    {
+        "competition_name": "Giải",
+        "season_name": "Mùa",
+        "coverage_class": "Độ phủ",
+        "matches_loaded": "Trận đã nạp",
+        "expected_matches": "Trận dự kiến",
+        "missing_matches": "Trận thiếu",
+        "shots": "Cú sút",
+        "goals": "Bàn thắng",
+        "goals_per_match": "Bàn mỗi trận",
+    },
+)
+partial = seasons[seasons["coverage_class"] != "full"]
+for season in partial.itertuples():
+    st.warning(
+        f"{season.competition_name} {season.season_name} không đủ trận "
+        f"(`{season.coverage_class}`): không có phân tích giải đấu."
+    )
+not_loaded = len(read(repository.coverage)) - len(seasons)
+st.caption(
+    "`full`: đủ trận để phân tích câu lạc bộ và giải. `single_club`: chỉ đủ cho một câu lạc bộ. "
+    f"`sparse`: chỉ xem từng trận và shot map. Còn {not_loaded} mùa có trong nguồn nhưng chưa nạp."
+)
+
+st.subheader("Độ mới")
+build = read(repository.latest_build)
+freshness = read(repository.freshness)
+left, right = st.columns(2)
+left.metric("Lần load thành công gần nhất", f"{freshness['loaded_at'].item():%Y-%m-%d %H:%M %Z}")
+failed = build["status"].isin(["fail", "error"]).sum()
+right.metric(
+    "Build gần nhất",
+    f"{build['executed_at'].max():%Y-%m-%d %H:%M %Z}",
+    f"{failed} lỗi" if failed else "Thành công",
+    delta_color="inverse" if failed else "normal",
+    delta_arrow="off",
+)

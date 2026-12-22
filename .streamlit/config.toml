@@ -1,0 +1,5 @@
+[theme]
+base = "light"  # chart colours are checked against this surface only
+
+[browser]
+gatherUsageStats = false
