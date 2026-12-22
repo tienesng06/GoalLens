@@ -1,0 +1,109 @@
+version: 2
+
+models:
+  - name: stg_competitions
+    description: One row per competition × season from raw.competitions, flattened.
+    data_tests:
+      - unique:
+          column_name: "(competition_id || ':' || season_id)"
+    columns:
+      - name: competition_id
+        data_tests: [not_null]
+      - name: season_id
+        description: Not unique on its own; StatsBomb reuses it across competitions.
+        data_tests: [not_null]
+      - name: competition_youth
+        data_tests: [not_null]
+      - name: competition_international
+        data_tests: [not_null]
+
+  - name: stg_matches
+    description: One row per loaded match, flattened.
+    columns:
+      - name: match_id
+        data_tests: [unique, not_null]
+      - name: home_team_id
+        data_tests: [not_null]
+      - name: away_team_id
+        data_tests: [not_null]
+      - name: home_score
+        data_tests: [not_null]
+      - name: away_score
+        data_tests: [not_null]
+
+  - name: stg_lineup_players
+    description: >
+      One row per player named in a team's lineup for a match, substitutes who never played
+      included. The source writes the apostrophe as '' in some files; it is repaired here.
+      Lineups are not a reliable source for starters or for when a player left (see
+      docs/source_semantics.md).
+    data_tests:
+      - unique:
+          column_name: "(match_id || ':' || player_id)"
+    columns:
+      - name: match_id
+        data_tests: [not_null]
+      - name: team_id
+        data_tests: [not_null]
+      - name: player_id
+        data_tests: [not_null]
+      - name: has_positions
+        description: The player has at least one position spell, i.e. was on the pitch.
+        data_tests: [not_null]
+
+  - name: stg_events
+    description: Columns common to every event.
+    columns:
+      - name: event_id
+        data_tests: [unique, not_null]
+      - name: period_seconds
+        description: >
+          Seconds since the start of the period, from timestamp. Use this, not minute: minute
+          restarts at 45 in period 2.
+        data_tests: [not_null]
+      - name: x
+        description: NULL when the event has no location (normal for many event types).
+      - name: under_pressure
+        description: Absent in the source means false (SPEC §4.2).
+        data_tests: [not_null]
+      - name: card_name
+        description: Card from foul_committed.card or bad_behaviour.card, if any.
+      - name: replacement_player_id
+        description: For Substitution, the player who came on; player_id is the one who left.
+      - name: player_off_permanent
+        data_tests: [not_null]
+
+  - name: stg_shots
+    description: One row per Shot event, every period. Absent flags mean false (SPEC §4.2).
+    columns:
+      - name: shot_id
+        data_tests: [unique, not_null]
+      - name: under_pressure
+        data_tests: [not_null]
+      - name: first_time
+        data_tests: [not_null]
+      - name: one_on_one
+        data_tests: [not_null]
+      - name: aerial_won
+        data_tests: [not_null]
+      - name: open_goal
+        data_tests: [not_null]
+      - name: follows_dribble
+        data_tests: [not_null]
+      - name: redirect
+        data_tests: [not_null]
+      - name: deflected
+        data_tests: [not_null]
+      - name: saved_off_target
+        data_tests: [not_null]
+      - name: saved_to_post
+        data_tests: [not_null]
+
+  - name: stg_own_goals
+    description: One row per "Own Goal For" event.
+    columns:
+      - name: event_id
+        data_tests: [unique, not_null]
+      - name: benefiting_team_id
+        description: The team credited with the goal (the event's team).
+        data_tests: [not_null]

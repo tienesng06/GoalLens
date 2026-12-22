@@ -1,0 +1,35 @@
+-- Shot-specific columns. Absent flags mean false (SPEC §4.2). Post-shot columns are tagged in
+-- the core YAML, not here.
+select
+    event_id as shot_id,
+    match_id,
+    event_index,
+    (payload ->> 'period')::int as period,
+    (payload ->> 'minute')::int as minute,
+    (payload ->> 'second')::int as second,
+    (payload -> 'team' ->> 'id')::int as team_id,
+    (payload -> 'player' ->> 'id')::int as player_id,
+    payload -> 'play_pattern' ->> 'name' as play_pattern,
+    (payload -> 'location' ->> 0)::numeric as x,
+    (payload -> 'location' ->> 1)::numeric as y,
+    coalesce((payload ->> 'under_pressure')::boolean, false) as under_pressure,
+    payload -> 'shot' -> 'body_part' ->> 'name' as body_part,
+    payload -> 'shot' -> 'type' ->> 'name' as shot_type,
+    payload -> 'shot' -> 'technique' ->> 'name' as technique,
+    (payload -> 'shot' ->> 'key_pass_id')::uuid as key_pass_id,
+    coalesce((payload -> 'shot' ->> 'first_time')::boolean, false) as first_time,
+    coalesce((payload -> 'shot' ->> 'one_on_one')::boolean, false) as one_on_one,
+    coalesce((payload -> 'shot' ->> 'aerial_won')::boolean, false) as aerial_won,
+    coalesce((payload -> 'shot' ->> 'open_goal')::boolean, false) as open_goal,
+    coalesce((payload -> 'shot' ->> 'follows_dribble')::boolean, false) as follows_dribble,
+    coalesce((payload -> 'shot' ->> 'redirect')::boolean, false) as redirect,
+    coalesce((payload -> 'shot' ->> 'deflected')::boolean, false) as deflected,
+    coalesce((payload -> 'shot' ->> 'saved_off_target')::boolean, false) as saved_off_target,
+    coalesce((payload -> 'shot' ->> 'saved_to_post')::boolean, false) as saved_to_post,
+    payload -> 'shot' -> 'outcome' ->> 'name' as outcome_name,
+    (payload -> 'shot' -> 'end_location' ->> 0)::numeric as end_x,
+    (payload -> 'shot' -> 'end_location' ->> 1)::numeric as end_y,
+    (payload -> 'shot' -> 'end_location' ->> 2)::numeric as end_z,
+    (payload -> 'shot' ->> 'statsbomb_xg')::numeric as statsbomb_xg
+from {{ source('raw', 'events') }}
+where payload -> 'type' ->> 'name' = 'Shot'
