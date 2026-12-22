@@ -1,0 +1,913 @@
+# GoalLens — Project Specification
+
+**Version:** 2.1 (supersedes v1.0; 2.1 adds club and league analysis)
+**Project:** End-to-end football data platform with an Expected Goals (xG) use case
+**Sport:** Football (soccer)
+**Primary outputs:** A reproducible, tested, orchestrated data pipeline on PostgreSQL; an xG model
+built on top of it; a Streamlit dashboard that reads curated data.
+
+---
+
+## 0. What changed from v1.0
+
+v1.0 was a data-science project with a database attached. v2.0 makes the data platform the
+backbone and keeps xG as the use case that proves the data is usable. The ML methodology of v1.0
+(match-aware split, leakage controls, calibration, baseline comparison) is retained unchanged in
+substance.
+
+| Area | v1.0 | v2.0 | Reason |
+|---|---|---|---|
+| Positioning | DS/ML first | Data Engineering first, xG as use case (~60/30/10 DE/ML/app) | Career target: data roles in Vietnam, football analytics in Europe |
+| Data layers | Raw + "clean shot table" | `raw → staging → core → features → marts`, plus `meta` and `ml` | Separation of concerns, rebuildability, lineage |
+| Events stored | Shots only | All events | Context features (assist type, game state) and realistic data volume |
+| Transformations | Python scripts | dbt (SQL) on PostgreSQL | Testable, documented, lineage-aware SQL |
+| Orchestration | None | Apache Airflow | Scheduling, retries, observable runs |
+| Season key | `season_id` alone | `(competition_id, season_id)` | StatsBomb reuses `season_id` across competitions (verified, §3.3) |
+| Lineups | Not modelled | `fact_player_appearances` | Player–team–match relation, minutes, per-90 metrics |
+| Idempotency | "Upsert" | Replace-by-match in one transaction + checksum/`last_updated` skip | Upsert cannot remove events the source deleted |
+| Reproducibility | "Record data version" | Download selected files pinned to a git commit SHA, with SHA-256 checksums | Exact, verifiable inputs |
+| Raw duplication | `raw_event` JSONB in `shots`, `source_metadata` in `matches` | Raw lives only in `raw.*`; traceability via `event_id` + `source_file_id` | Single source of truth |
+| Benchmark | None | `statsbomb_xg` stored as an external benchmark (never a feature) | Compare against a commercial model |
+| Predictions | Streamlit calls model | Batch scoring job writes `ml.shot_predictions`; Streamlit reads only | Decoupled, fast dashboard |
+| Model versions | Free-text `model_version` | `ml.model_registry` with metadata and an active flag | Traceable model lineage |
+| Migrations | Alembic "if schema evolves" | Alembic from Milestone 0 | The schema will evolve |
+| Data quality | Log rejected rows | dbt tests + `meta.rejected_records` + `meta.dq_results` + schema-drift detection | Measurable, queryable data quality |
+| Analysis levels | Match, player | Match, player, club, league — gated by data coverage (§3.5) | Answers football questions at the level clubs and analysts use |
+| Test data | Not specified | Synthetic JSON fixtures | Deliberate edge cases; no redistribution of source data |
+
+---
+
+## 1. Project Overview
+
+GoalLens ingests public football event data, models it into an analytical warehouse on PostgreSQL,
+and uses that warehouse to train and serve an Expected Goals model. A Streamlit dashboard exposes
+matches, shots, players and model quality.
+
+The central analytical question is unchanged:
+
+> Given the information available about a shot at the moment it is taken, how likely is it to
+> result in a goal?
+
+An xG value of `0.30` means the model estimates a 30% chance of scoring for a shot with those
+characteristics. It is an estimate, not a measure of the shot's actual outcome.
+
+The central engineering question is:
+
+> Can a new developer reproduce the exact same warehouse, model and dashboard from a pinned data
+> version with a handful of documented commands, and can the pipeline absorb new or corrected
+> source data without manual intervention?
+
+### MVP deliverables
+
+1. Pinned, checksummed, incremental extraction of selected StatsBomb Open Data files.
+2. Idempotent loading into a raw layer with run tracking and rejected-record logging.
+3. dbt project building staging, core (dimensional), features and marts, with data tests.
+4. Airflow DAGs orchestrating ingestion/transformation/scoring and model training.
+5. Evaluated xG model (baseline + Logistic Regression) registered with metadata.
+6. Batch scoring that writes predictions to PostgreSQL.
+7. Streamlit dashboard (match, player, club and league analysis) that reads only curated tables.
+8. Unit, integration, dbt and DAG tests running in CI; reproducible setup documentation.
+
+---
+
+## 2. Goals and Non-Goals
+
+### Goals
+
+**Data engineering**
+- Reproducible extraction pinned to a source commit.
+- Idempotent, incremental loading that handles source corrections.
+- Layered warehouse with explicit ownership of each schema.
+- Automated data-quality tests with stored, queryable results.
+- Orchestrated pipeline with retries and run history.
+- Observability: every row traceable to a source file, commit and pipeline run.
+
+**Analytics / ML**
+- Leakage-safe xG model evaluated on held-out matches against a baseline.
+- Calibrated, honestly reported probability quality.
+- Benchmark against StatsBomb's own xG.
+
+**Application**
+- Dashboard for matches, players, clubs, leagues and model evaluation, reading curated data only.
+
+### Non-goals for the first release
+
+- Spark, Kafka, streaming or real-time ingestion. The full scope is a few million events, which
+  PostgreSQL handles comfortably; distributed tooling would add cost without benefit.
+- Cloud warehouses, Kubernetes, managed orchestration or cloud deployment.
+- Injury prediction, match-outcome prediction, video/tracking/pose data.
+- Claiming xG alone measures finishing skill or overall player quality.
+- Multi-user platform, authentication or billing.
+- Gradient boosting, 360 data and FastAPI before the MVP is complete (see §17).
+
+---
+
+## 3. Data Source and Data Policy
+
+### 3.1 Source
+
+- **Repository:** https://github.com/statsbomb/open-data
+- **Access method:** HTTPS download of individual files from
+  `https://raw.githubusercontent.com/statsbomb/open-data/<COMMIT_SHA>/data/...`.
+  The full repository is several GB; cloning it is unnecessary.
+- **Pinned commit (initial):** `4b73468fc5b0f1950f9f66fada70ad3a4f9327cb`
+  (repository `HEAD` on 2026-11-27). Changing the pin is a deliberate, recorded action.
+
+### 3.2 Terms and attribution
+
+The repository README (read at the pinned commit) states that data is made available for public
+research and genuine interest in football analytics, and that anyone who publishes, shares or
+distributes research, analysis or insights based on the data must state the data source as
+StatsBomb and use the StatsBomb logo from their media pack.
+
+Rules for this project:
+- README and dashboard credit "Data: StatsBomb Open Data" and display the StatsBomb logo,
+  obtained from the official media pack under its own terms.
+- Do not assume open access permits commercial use.
+- Raw source files are not committed (`data/landing/` is git-ignored).
+- Test fixtures are synthetic, not copies of source files.
+- Re-read the README whenever the pinned commit changes.
+
+### 3.3 Verified facts at the pinned commit
+
+| Fact | Value |
+|---|---|
+| Competition–season rows in `competitions.json` | 80 |
+| `season_id = 27` (2015/2016) is used by | Premier League (2), La Liga (11), Serie A (12), Ligue 1 (7), 1. Bundesliga (9), Champions League (16) |
+| Premier League 2015/16 matches (`matches/2/27.json`) | 380, dated 2015-08-08 to 2016-05-17 |
+| 360 data for Premier League 2015/16 | Not available |
+| Events per match (sample) | ~3,700 events, ~3.2 MB JSON |
+| Match metadata | `last_updated`, `last_updated_360`, `match_week`, `metadata.data_version` = `1.1.0` |
+
+Consequence: a `seasons` table keyed by `season_id` alone is incorrect. The natural key is
+`(competition_id, season_id)`.
+
+### 3.4 Scope
+
+**Phase 1 (Milestones 1–4):** Premier League 2015/16 — 380 matches, roughly 1.4 M events,
+roughly 10 k shots, roughly 1.2 GB of JSON. A full season supports a chronological split and is
+large enough for a stable xG model.
+
+**Phase 2 (Milestone 5):** the other 2015/16 leagues, to exercise incremental loading and scale.
+
+| Competition 2015/16 | Matches at pinned commit | Note |
+|---|---|---|
+| Premier League | 380 | Full season |
+| La Liga | 380 | Full season |
+| Serie A | 380 | Full season |
+| Ligue 1 | 377 | Near-complete |
+| 1. Bundesliga | 34 | **Single club** — every match involves Bayer Leverkusen; not a league season |
+
+Coverage per competition-season is reported by `marts.mart_coverage` and shown in the dashboard.
+
+### 3.5 Coverage classes and what they allow
+
+Club and league metrics are only meaningful when the underlying matches are complete. Counting
+matches per team at the pinned commit shows that most competition-seasons are not:
+
+| Competition | Coverage at pinned commit |
+|---|---|
+| Premier League | 2015/16 full; 2003/04 is Arsenal only (38 matches) |
+| La Liga | 2015/16 full; the other seasons from 2004/05 to 2020/21 contain only Barcelona matches |
+| Serie A | 2015/16 full |
+| Ligue 1 | 2015/16 near-complete (377 of 380); 2021/22 and 2022/23 are Paris Saint-Germain only |
+| 1. Bundesliga | 2015/16 and 2023/24 are Bayer Leverkusen only (34 matches each) |
+| Champions League | **One match per season** in all 18 available seasons |
+
+Each competition-season gets a `coverage_class`, derived from matches per team against the
+expected number of matches (kept in a dbt seed):
+
+| Class | Rule | League analysis | Club analysis |
+|---|---|---|---|
+| `full` | At least 95% of expected matches, and every team at least 90% | Yes | All clubs |
+| `single_club` | Not `full`; one club appears in every match, with at least 10 matches | No | That club only |
+| `sparse` | Anything else | No | No; match and player shot maps only |
+
+- Near-complete seasons show the number of missing matches. Their computed table can differ from
+  the official one.
+- Champions League analysis is therefore not possible with this source beyond individual matches.
+  It needs another, properly licensed source (§17).
+- Knockout tournaments such as the World Cup have no league table and are outside this
+  classification until they enter scope.
+
+---
+
+## 4. Source Data Semantics
+
+These rules are derived from inspecting the source and must be documented in
+`docs/source_semantics.md` and covered by tests.
+
+### 4.1 Coordinates
+
+- Pitch is 120 × 80 units. Origin is the top-left corner from the attacking team's perspective.
+- StatsBomb normalises every event so that the acting team attacks towards `x = 120`.
+- Goal centre is `(120, 40)`; posts at `(120, 36)` and `(120, 44)`.
+- Valid shot locations: `0 ≤ x ≤ 120`, `0 ≤ y ≤ 80`. Out-of-range rows are quarantined with a
+  reason code.
+
+### 4.2 Optional boolean flags
+
+Flags such as `under_pressure`, `shot.first_time`, `shot.one_on_one`, `shot.aerial_won` are
+**omitted when false**, not set to `false` or `null`. In the sample match, all 33 shots had
+`statsbomb_xg`, but only 9 had `under_pressure` and 3 had `one_on_one`. Staging maps an absent
+flag to `false`. (v1.0 treated these as "nullable if unavailable", which would have encoded most
+rows as missing.)
+
+### 4.3 Shots and target
+
+- A shot is an event with `type.name = 'Shot'`. `shot_id` = the source event UUID.
+- `is_goal = 1` iff `shot.outcome.name = 'Goal'`; every other outcome (Blocked, Off T, Post,
+  Saved, Saved Off Target, Saved to Post, Wayward) maps to `0`. Unknown outcomes fail the
+  `accepted_values` test rather than silently mapping to `0`.
+- **Penalty shootouts** (`period = 5`) are not in-game shots. They are excluded from
+  `core.fact_shots` and counted in the DQ report.
+- **In-game penalties** (`shot.type.name = 'Penalty'`) remain in `fact_shots` with
+  `is_penalty = true`, but are excluded from the Logistic Regression training set (§10.4).
+- **Own goals** are not shot events. They appear as separate `Own Goal Against` / `Own Goal For`
+  events and are modelled in `core.fact_own_goals`.
+- Reconciliation rule (dbt test): for every match and team,
+  `team score = goals from fact_shots (periods 1–4) + own goals in that team's favour`.
+
+### 4.4 Post-shot and leakage-prone fields
+
+Never used as model inputs:
+
+| Field | Why |
+|---|---|
+| `shot.outcome`, `is_goal` | Target |
+| `shot.end_location` | Where the ball ended — post-shot |
+| `shot.statsbomb_xg` | Another model's output. Stored for benchmarking only |
+| `related_events` | May reference post-shot events (goalkeeper saves, blocks) |
+| Goalkeeper events after the shot | Post-shot |
+| Full-match totals, final score | Computed using events after the shot |
+| `match_id`, `player_id`, `team_id`, `event_id` | Allow memorisation of rows |
+
+`shot.freeze_frame` is a snapshot at the moment of the shot, so it is valid at prediction time.
+It is deferred to a later feature set (§17).
+
+---
+
+## 5. Architecture
+
+### 5.1 Data flow
+
+```text
+StatsBomb open-data @ pinned commit SHA
+        │  extract (Python): manifest → diff → download → SHA-256
+        ▼
+data/landing/<sha>/...json                          (git-ignored, immutable)
+        │  load (Python): validate envelope, COPY, replace-by-match
+        ▼
+raw.*        source JSONB + source_file_id + run_id                 ┐
+meta.*       pipeline_runs, source_files, rejected_records,         │ owned by
+             schema_drift, dq_results                               │ Alembic +
+        │                                                           │ Python
+        │  dbt build                                                ┘
+        ▼
+staging.*    typed, flattened, one model per source entity          ┐
+core.*       dimensional model: dims + facts                        │ owned by
+features.*   model input table (raw inputs + SQL context features)  │ dbt
+        │                                                           ┘
+        │  Python: train (on demand) / batch score (every run)
+        ▼
+ml.*         model_registry, shot_predictions                       (Alembic + Python)
+        │  dbt build (marts)
+        ▼
+marts.*      dashboard-ready tables                                 (dbt)
+        │
+        ▼
+Streamlit    reads marts.* and ml.model_registry only
+
+Airflow orchestrates every step above by calling the same CLI commands a developer runs by hand.
+```
+
+### 5.2 Responsibilities by tool
+
+| Tool | Responsibility | Not responsible for |
+|---|---|---|
+| Python (`goallens` package) | Extract, load, run tracking, drift detection, feature geometry, training, scoring, registry | SQL transformations |
+| PostgreSQL | Storage, constraints, transactions, indexes | Business logic in triggers/stored procedures |
+| Alembic | DDL for `meta`, `raw`, `ml` schemas | dbt-owned schemas |
+| dbt | `staging`, `core`, `features`, `marts` models and data tests | Writing to `meta`/`raw`/`ml` |
+| Airflow | Scheduling, dependencies, retries, run visibility | Business logic (DAGs only call the CLI) |
+| Streamlit | Presentation | Writing data, transformations, live scoring (except the calculator page) |
+
+### 5.3 Schema ownership rule
+
+Alembic owns `meta`, `raw` and `ml`. dbt owns `staging`, `core`, `features` and `marts`. Neither
+tool creates or alters objects in the other's schemas.
+
+Consequence: dbt rebuilds tables, so a database-level foreign key from `ml.shot_predictions` to
+`core.fact_shots` would break on every rebuild. That relationship is enforced by a dbt
+`relationships` test instead, and documented as such.
+
+### 5.4 Architecture decisions
+
+Each decision gets a short record in `docs/decisions/` (context → decision → consequences):
+
+1. PostgreSQL only; no Spark (data volume does not justify it).
+2. Download selected files by commit SHA instead of cloning the repository.
+3. Raw events stored one row per event (JSONB), not one row per file.
+4. Replace-by-match instead of row-level upsert.
+5. dbt for SQL transformations; Alembic for Python-written schemas; ownership split as §5.3.
+6. Airflow DAGs call the CLI; logic stays in the package.
+7. Batch scoring instead of on-the-fly scoring in the dashboard.
+
+---
+
+## 6. Ingestion Design
+
+### 6.1 Extract
+
+1. Read config: `STATSBOMB_COMMIT_SHA`, target `(competition_id, season_id)` list.
+2. Download `competitions.json` and the selected `matches/<competition_id>/<season_id>.json` files.
+3. Build a **manifest** of required files: one `events/<match_id>.json` and one
+   `lineups/<match_id>.json` per match.
+4. **Diff** the manifest against `meta.source_files` and `raw.matches`:
+   - skip a match when its `last_updated` and its files' SHA-256 are unchanged;
+   - otherwise download it.
+5. Write files under `data/landing/<sha>/...`. Never modify a landed file.
+6. Retry transient HTTP errors with exponential backoff; fail the run with an actionable message
+   after the retry budget.
+
+Rerunning with the same commit downloads and loads nothing — a fast, observable no-op.
+
+### 6.2 Load
+
+1. Open a `meta.pipeline_runs` row (`status = running`).
+2. Register each file in `meta.source_files` (path, commit SHA, SHA-256, size, entity, match_id).
+3. Validate the **envelope** of each record (JSON parses, required ids present, expected types).
+   Invalid records go to `meta.rejected_records` with a reason code. Content-level rules
+   (coordinates, categories) are dbt tests, not loader logic.
+4. **Replace-by-match**, per match, in one transaction:
+   `DELETE` the match's rows from `raw.events` and `raw.lineups`, bulk insert (`COPY`) the new rows,
+   upsert the `raw.matches` row. Either the whole match is replaced or nothing changes.
+5. Run **schema-drift detection**: compare observed JSON key paths with a committed list of known
+   paths per entity; record new or missing paths in `meta.schema_drift` (warning, not failure).
+6. Close the run with status and counts (files, matches, events, shots, rejected rows).
+
+### 6.3 Idempotency guarantees (tested)
+
+- Loading the same files twice yields identical row counts and contents.
+- A changed match file replaces that match's events completely, including deleting events the
+  source removed.
+- A failure mid-match leaves the previous version of that match intact.
+
+---
+
+## 7. Data Model
+
+Columns listed are the minimum. Exact types and constraints live in Alembic migrations and dbt
+schema YAML, which are the source of truth.
+
+### 7.1 `meta` (Alembic)
+
+- **`pipeline_runs`** — `run_id` (UUID, PK), `trigger` (`cli`/`airflow`), `commit_sha`,
+  `scope` (JSONB), `started_at`, `finished_at`, `status` (`running`/`success`/`failed`),
+  `stats` (JSONB).
+- **`source_files`** — `source_file_id` (PK), `file_path`, `commit_sha`, `sha256`, `size_bytes`,
+  `entity`, `match_id` (nullable), `retrieved_at`, `loaded_run_id` (FK). Unique `(file_path, sha256)`.
+- **`rejected_records`** — `id`, `run_id`, `stage` (`extract`/`load`/`transform`),
+  `source_file_id`, `record_key`, `reason_code`, `details` (JSONB), `created_at`.
+- **`schema_drift`** — `id`, `run_id`, `entity`, `key_path`, `change` (`new`/`missing`),
+  `source_file_id`.
+- **`dq_results`** — `id`, `run_id`, `test_name`, `model`, `status`, `failures`, `executed_at`
+  (populated from dbt `run_results.json`).
+
+### 7.2 `raw` (Alembic; written by the loader)
+
+- **`competitions`** — PK `(competition_id, season_id)`, `payload` JSONB, `source_file_id`, `loaded_at`.
+- **`matches`** — PK `match_id`, `competition_id`, `season_id`, `last_updated`, `payload`,
+  `source_file_id`, `loaded_at`.
+- **`lineups`** — PK `(match_id, team_id)`, `payload`, `source_file_id`, `loaded_at`.
+- **`events`** — PK `event_id` (UUID), `match_id`, `event_index`, `payload`, `source_file_id`,
+  `loaded_at`. Unique `(match_id, event_index)`. Index on `match_id`.
+
+### 7.3 `staging` (dbt)
+
+One model per source entity. Responsibilities: cast types, flatten JSON, rename consistently, map
+absent flags to `false` — no joins, no business rules.
+
+`stg_competitions`, `stg_matches`, `stg_lineup_players`, `stg_player_positions`, `stg_events`
+(common event columns), `stg_shots`, `stg_passes`, `stg_own_goals`.
+
+Materialisation: views by default. `stg_events` and `stg_shots` are tables if measured query time
+requires it.
+
+### 7.4 `core` (dbt)
+
+| Model | Grain | Key columns |
+|---|---|---|
+| `dim_competition_season` | competition × season | `competition_id`, `season_id`, names, gender, coverage flags |
+| `dim_match` | match | `match_id`, `competition_id`, `season_id`, `match_date`, `kick_off`, `match_week`, `home_team_id`, `away_team_id`, `home_score`, `away_score`, `data_version`, `last_updated` |
+| `dim_team` | team | `team_id`, `team_name`, `team_gender` |
+| `dim_player` | player | `player_id`, `player_name`, `player_nickname`, `country` |
+| `fact_player_appearances` | player × match | `match_id`, `team_id`, `player_id`, `jersey_number`, `is_starter`, `minutes_played` (derivation documented and tested) |
+| `fact_events` | event | `event_id`, `match_id`, `event_index`, `period`, `minute`, `second`, `type_name`, `team_id`, `player_id`, `possession`, `play_pattern`, `x`, `y`, `under_pressure` |
+| `fact_shots` | shot (periods 1–4) | `shot_id`, `match_id`, `team_id`, `player_id`, `event_index`, `period`, `minute`, `second`, `x`, `y`, `body_part`, `shot_type`, `technique`, `play_pattern`, `under_pressure`, `first_time`, `one_on_one`, `key_pass_id`, `is_penalty`, `is_goal`, `outcome_name`, `end_x`, `end_y`, `end_z`, `statsbomb_xg` |
+| `fact_own_goals` | own goal | `event_id`, `match_id`, `benefiting_team_id`, `period`, `minute` |
+
+Post-shot columns (`outcome_name`, `end_*`, `statsbomb_xg`) are kept in `fact_shots` for analysis
+and tagged `post_shot` in dbt metadata. The feature allowlist (§10.3) excludes them.
+
+### 7.5 `features` (dbt)
+
+- **`shot_model_input`** — one row per eligible shot: raw inputs (`x`, `y`, categorical columns,
+  flags) plus SQL-derived context features that use only earlier events:
+  - `assist_type` — from the key pass (`key_pass_id` → pass: cross, through ball, cut-back,
+    set piece, none);
+  - `score_diff_before_shot` — the shooting team's goal difference from goals and own goals with a
+    lower `event_index` in the same match (window function).
+
+  It also carries `match_id` and `match_date` for splitting, plus the target, all clearly
+  separated from feature columns.
+
+Geometric features (distance, angle) are **not** computed in SQL. They are computed in Python
+(`goallens.features.shot_features`) so that training, batch scoring and the calculator page share
+one implementation.
+
+### 7.6 `ml` (Alembic; written by Python)
+
+- **`model_registry`** — `model_version` (PK, e.g. `logreg-20261215-<hash>`), `model_type`,
+  `artifact_path`, `artifact_sha256`, `feature_list` (JSONB), `training_scope` (JSONB),
+  `split` (JSONB: method, cutoffs, seed), `metrics` (JSONB), `package_versions` (JSONB),
+  `trained_at`, `is_active`. Partial unique index: at most one active model.
+- **`shot_predictions`** — PK `(shot_id, model_version)`, `model_version` FK → `model_registry`,
+  `predicted_xg` (CHECK `0 ≤ predicted_xg ≤ 1`), `scored_at`, `run_id`. Relationship to
+  `core.fact_shots` enforced by a dbt test (§5.3).
+
+### 7.7 `marts` (dbt)
+
+| Model | Purpose |
+|---|---|
+| `mart_coverage` | Matches, events, shots, goals per competition-season; partial-coverage flags |
+| `mart_match_shots` | Shot-level rows with team/player names and active-model xG, for shot maps |
+| `mart_match_summary` | Per match × team: shots, goals, xG, npxG, StatsBomb xG |
+| `mart_club_season` | Per club × competition-season: matches, points, goals for/against, xG and npxG for/against, xG difference, goals − xG, shots for/against, xG per shot, home/away and set-piece splits |
+| `mart_club_match_trend` | Per club × match in date order: xG for/against, cumulative points, rolling 5-match xG difference |
+| `mart_league_table` | Per `full` competition-season × club: rank by points, rank by xG difference, and the gap between them |
+| `mart_league_season` | Per `full` competition-season: goals, shots and xG per match, conversion rate, xG per shot, home advantage, points spread |
+| `mart_player_season` | Per player × team × competition-season: matches, minutes, shots, goals, xG, npxG, goals − xG, per-90 values, sample-size fields |
+
+### 7.8 Database rules
+
+- Natural source identifiers are preserved and used as keys.
+- Unique constraints back every idempotency guarantee.
+- Index columns that dashboards filter on (`match_id`, `team_id`, `player_id`,
+  `competition_id`, `season_id`, `model_version`) — via migrations or dbt post-hooks.
+- Partitioning only if a measured query justifies it.
+- No manual DDL against a deployed schema; migrations or dbt only.
+- No `.env` files or passwords in Git.
+
+---
+
+## 8. Data Quality
+
+### 8.1 dbt tests (run in every pipeline run)
+
+| Category | Examples |
+|---|---|
+| Keys | `unique` + `not_null` on every primary key; unique `(competition_id, season_id)` |
+| Relationships | shots → matches, teams, players; predictions → shots; appearances → players |
+| Accepted values | shot outcome, shot type, body part, play pattern, period ∈ {1,2,3,4} for `fact_shots` |
+| Ranges | `0 ≤ x ≤ 120`, `0 ≤ y ≤ 80`; `0 ≤ statsbomb_xg ≤ 1` |
+| Reconciliation | match score = shot goals + own goals (§4.3) |
+| Volume | each loaded match has > 0 events and a plausible shot count (warn outside 5–60) |
+| Season totals | in each `full` league, summed goals for = goals against and summed xG for = xG against; each club's points derive from its match results |
+| Coverage class | `mart_league_*` contain only `full` competition-seasons |
+| Coverage | number of matches per competition-season equals the manifest |
+
+Severity: key, relationship and reconciliation failures are `error` (the pipeline stops before
+scoring); volume and plausibility checks are `warn`.
+
+### 8.2 Recording results
+
+- Loader rejects → `meta.rejected_records`.
+- Rows excluded by content rules (e.g. invalid coordinates) are kept in a dbt quarantine model with
+  a reason code, so exclusions are countable and explainable.
+- dbt `run_results.json` → `meta.dq_results` after each build.
+- Schema drift → `meta.schema_drift`.
+
+---
+
+## 9. Orchestration (Apache Airflow)
+
+### 9.1 Principles
+
+- Every task calls a `goallens` CLI command or `dbt`. The full pipeline also runs without Airflow
+  (`make pipeline`).
+- Tasks are idempotent and safe to retry.
+- Airflow runs in a separate Docker Compose profile (`airflow`), so the core project does not
+  require it.
+- Airflow's metadata database is a separate PostgreSQL service, never the GoalLens database.
+- dbt runs in its own virtual environment inside the Airflow image, to avoid dependency conflicts.
+  Start with `BashOperator`; astronomer-cosmos is an optional later improvement.
+- Pin the Airflow 3.x version in Milestone 0 and verify the required services for it
+  (api-server, scheduler, dag-processor) with `LocalExecutor`.
+
+### 9.2 DAG `goallens_pipeline`
+
+Parameters: list of `(competition_id, season_id)`; commit SHA from config. Schedule: manual, plus
+an optional weekly run to detect source updates.
+
+```text
+start_run
+  → extract            (manifest, diff, download changed files)
+  → load_raw           (replace-by-match, drift detection)
+  → dbt_build_core     (staging, core, features + their tests)
+  → record_dq_results
+  → score_shots        (active model → ml.shot_predictions; skip if no active model)
+  → dbt_build_marts    (marts + tests)
+  → finish_run
+```
+
+### 9.3 DAG `goallens_train`
+
+Manual trigger only:
+
+```text
+build_training_set → split → train_baseline → train_logreg → evaluate → register (inactive)
+```
+
+Activating a model is a deliberate human step: `goallens model activate <version>`. The next
+pipeline run then re-scores with it.
+
+---
+
+## 10. ML Methodology
+
+The substance of v1.0 §4–§5 is retained. Changes: data comes from `features.shot_model_input`,
+and the model is registered and batch-scored.
+
+### 10.1 Prediction unit and target
+
+One non-penalty, non-shootout shot. Target `is_goal` per §4.3.
+
+### 10.2 Models
+
+- **Model 0 — Baseline:** constant probability = training-set goal rate.
+- **Model 1 — Logistic Regression (required):** scikit-learn `Pipeline` with numeric
+  imputation/scaling and categorical imputation/one-hot encoding (`handle_unknown='ignore'`),
+  fitted on training data only.
+- **External benchmark:** `statsbomb_xg` evaluated on the same test shots. Not a model to beat at
+  any cost — a reference for interpreting results.
+- **Model 2 — Gradient boosting:** future (§17), after Model 1 is correct.
+
+### 10.3 Feature allowlist
+
+The allowlist is an explicit constant in code, with a test asserting that no §4.4 field appears in
+it.
+
+| Feature | Set | Source | Known at shot time | Missing handling |
+|---|---|---|---|---|
+| `distance_to_goal` | v1 | Python, from `x`, `y` | Yes | Row quarantined upstream if `x`/`y` invalid |
+| `shot_angle` (radians, angle subtended by the posts) | v1 | Python | Yes | Same |
+| `body_part` (foot / head / other) | v1 | staging | Yes | `'unknown'` category |
+| `shot_type` (open play / free kick / other) | v1 | staging | Yes | `'unknown'` |
+| `play_pattern` | v1 | staging | Yes | `'unknown'` |
+| `under_pressure` | v1 | staging, absent → false | Yes | Not missing by construction (§4.2) |
+| `first_time` | v1 | staging, absent → false | Yes | Same |
+| `one_on_one` | experiment | staging, absent → false | Analyst-annotated situation | Compare with/without |
+| `technique` | experiment | staging | Yes | `'unknown'` |
+| `assist_type` | experiment | features (SQL) | Yes — the pass precedes the shot | `'none'` |
+| `score_diff_before_shot` | experiment | features (SQL window) | Yes — only earlier events | 0 at kick-off |
+
+Each experiment feature is added one at a time and kept only if it improves validation log loss.
+
+### 10.4 Penalties
+
+In-game penalties are excluded from training. They receive a constant xG equal to the
+training-set penalty conversion rate, recorded in the registry metadata. The dashboard shows xG
+and **npxG** (non-penalty xG) separately.
+
+### 10.5 Split
+
+- Chronological by `match_date`. All shots of a match fall in one partition.
+- Phase 1: roughly the first 70% of matches for training, the next 15% for validation and the last
+  15% for test. Exact cutoff dates are stored in `model_registry.split`.
+- The test partition is used once, for final evaluation. Tuning, feature selection and any
+  calibration use training/validation only.
+- Report shots, goals and goal rate per partition.
+- If practical: rolling-origin evaluation to show stability across the season.
+- Phase 2: add a leave-one-league-out check for generalisation across competitions.
+- Seed: `RANDOM_SEED` from config, recorded in the registry.
+
+### 10.6 Class imbalance and calibration
+
+As v1.0: no reliance on accuracy; class weighting only as an experiment (calibration side-effects
+reported); reliability diagram on the test set; calibrator fitted on validation data only, if at
+all.
+
+### 10.7 Artifacts
+
+- Artifact saved with joblib under `MODEL_DIR`, with its SHA-256 recorded in `ml.model_registry`
+  alongside feature list, scope, split, metrics and package versions.
+- The predictor refuses to load an artifact whose checksum or feature list does not match its
+  registry entry.
+
+---
+
+## 11. Evaluation Plan
+
+Reported on the held-out test set, for baseline, Logistic Regression and the StatsBomb xG
+benchmark:
+
+| Metric | Purpose | Interpretation |
+|---|---|---|
+| Log loss | Probability quality | Lower is better |
+| Brier score | Mean squared probability error | Lower is better |
+| ROC-AUC | Discrimination | Higher is better; not a calibration metric |
+| Reliability diagram | Calibration | Predicted ≈ observed per bin |
+| Goal prevalence | Context | Reported per split |
+
+Also: shots and goals per split; error analysis by distance band, angle band, body part and shot
+type where sample sizes permit; bootstrap confidence intervals for log loss and Brier; limitations
+and coverage. Output: `reports/evaluation.md` + figures, and metrics in `ml.model_registry`.
+
+No arbitrary accuracy target. A credible result beats the baseline on a leakage-safe holdout and
+has understood limitations.
+
+---
+
+## 12. Streamlit Dashboard
+
+The dashboard reads only `marts.*` and `ml.model_registry`, through `goallens.db.repository`.
+Every page shows the StatsBomb attribution.
+
+1. **Overview** — coverage from `mart_coverage` (partial seasons flagged), goal rate, active model
+   version and its headline metrics, pipeline freshness (last successful run). States that xG
+   values are model estimates.
+2. **Match Explorer** — select competition-season → match. Shot map (goals vs non-goals, marker
+   size = xG), team and shot-type filters, shot table with model xG and StatsBomb xG.
+3. **Player Analysis** — select competition-season → player. Shots, goals, xG, npxG, goals − xG,
+   per-90 values, minutes and shot count shown prominently. Small samples are labelled as such;
+   goals − xG is not presented as proof of finishing skill.
+4. **Club Analysis** — select competition-season → club. Record and points, xG for/against, npxG,
+   goals − xG in attack and defence, rolling xG-difference trend, shot maps for and against,
+   home/away and set-piece splits, main shooters. Only clubs allowed by §3.5 are selectable.
+5. **League Analysis** — select a `full` competition-season. League table next to the xG-difference
+   ranking, attack-vs-defence scatter (xG for vs xG against), over- and under-performance against
+   xG, league averages. From M5: side-by-side comparison of leagues. Incomplete competitions are
+   listed as unavailable, with the reason.
+6. **Model Evaluation** — baseline vs model vs StatsBomb benchmark, reliability diagram, ROC curve,
+   error analysis, training scope, split cutoffs, model version.
+7. **Data Quality** — latest run status, row counts, rejected records by reason, dbt test results,
+   schema-drift warnings. This page exposes the engineering work.
+8. **Shot xG Calculator (optional)** — inputs limited to the active model's features; uses the shared
+   Python feature code; validates ranges; output labelled as an estimate.
+
+Club and league pages state that goals − xG over one season mixes finishing, goalkeeping and
+chance, and does not by itself prove quality or luck.
+
+UX requirements: handle database and model errors; useful empty-state messages; explicit units and
+definitions; cache reads keyed by the latest successful `run_id`, so caches refresh after the
+pipeline runs.
+
+---
+
+## 13. Repository Structure
+
+```text
+goallens/
+├── README.md
+├── SPEC.md
+├── Makefile
+├── pyproject.toml
+├── .env.example
+├── .gitignore
+├── docker-compose.yml              # services: db; profile "airflow": airflow-db + airflow services
+├── docker/
+│   └── airflow/Dockerfile          # Airflow image + separate dbt venv + goallens package
+├── alembic.ini
+├── migrations/versions/            # meta, raw, ml schemas
+├── docs/
+│   ├── decisions/                  # ADRs (§5.4)
+│   ├── modules/                    # one learning document per milestone, in Vietnamese (§15)
+│   └── source_semantics.md         # §4, kept in sync with tests
+├── src/goallens/
+│   ├── config.py
+│   ├── cli.py                      # single entry point: goallens <command>
+│   ├── db/
+│   │   ├── engine.py
+│   │   ├── tables.py               # SQLAlchemy Core tables for meta/raw/ml
+│   │   └── repository.py           # read queries used by the dashboard
+│   ├── extract/
+│   │   ├── client.py               # HTTP + retries
+│   │   ├── manifest.py             # required files + diff
+│   │   └── landing.py              # write + checksum
+│   ├── load/
+│   │   ├── raw_loader.py           # replace-by-match, COPY
+│   │   ├── envelope.py             # record-level validation
+│   │   ├── drift.py
+│   │   └── runs.py                 # pipeline_runs bookkeeping
+│   ├── features/shot_features.py   # geometry + allowlist (shared by train/score/calculator)
+│   ├── training/
+│   │   ├── dataset.py
+│   │   ├── split.py
+│   │   ├── train.py
+│   │   ├── evaluate.py
+│   │   └── metrics.py
+│   ├── inference/
+│   │   ├── predictor.py
+│   │   └── batch_score.py
+│   └── registry/model_registry.py
+├── dbt/goallens/
+│   ├── dbt_project.yml
+│   ├── profiles.yml                # reads env vars only
+│   ├── models/{staging,core,features,marts}/
+│   ├── tests/                      # singular tests (reconciliation, coverage)
+│   └── macros/
+├── airflow/dags/
+│   ├── goallens_pipeline.py
+│   └── goallens_train.py
+├── app/
+│   ├── streamlit_app.py
+│   ├── components/pitch.py
+│   └── pages/
+├── data/landing/                   # git-ignored
+├── models/                         # git-ignored artifacts
+├── reports/{figures/,evaluation.md}
+├── notebooks/01_exploratory_analysis.ipynb
+└── tests/
+    ├── fixtures/                   # synthetic StatsBomb-shaped JSON
+    ├── unit/
+    ├── integration/
+    └── dags/
+```
+
+---
+
+## 14. Configuration and Local Development
+
+### 14.1 `.env.example` (placeholders only)
+
+```dotenv
+POSTGRES_HOST=localhost
+POSTGRES_PORT=5432
+POSTGRES_DB=goallens
+POSTGRES_USER=goallens
+POSTGRES_PASSWORD=change_me
+
+STATSBOMB_BASE_URL=https://raw.githubusercontent.com/statsbomb/open-data
+STATSBOMB_COMMIT_SHA=4b73468fc5b0f1950f9f66fada70ad3a4f9327cb
+# Comma-separated competition_id:season_id pairs
+SCOPE=2:27
+
+DATA_ROOT=./data
+MODEL_DIR=./models
+RANDOM_SEED=42
+```
+
+`config.py` builds the SQLAlchemy URL from these variables. dbt's `profiles.yml` reads the same
+variables via `env_var()`.
+
+### 14.2 Commands (target interface; verify before documenting as final)
+
+```bash
+make setup         # install dependencies and git hooks, create .env
+make up            # start PostgreSQL
+make migrate       # alembic upgrade head
+make extract       # goallens extract
+make load          # goallens load
+make transform     # dbt build (staging, core, features)
+make score         # goallens score
+make marts         # dbt build (marts)
+make pipeline      # all of the above, in order
+make train         # goallens train  (registers an inactive model)
+make app           # streamlit run app/streamlit_app.py
+make test          # pytest + dbt test on fixtures
+make airflow-up    # docker compose --profile airflow up -d
+```
+
+Python 3.12; dependencies declared in `pyproject.toml` (uv recommended); versions pinned in a lock
+file.
+
+---
+
+## 15. Implementation Milestones
+
+Every milestone also delivers `docs/modules/<nn>_<name>.md`: the problem, the technologies and
+methods used, rejected alternatives, a reading order for the code, small experiments and
+self-check questions. The documents are written after the milestone's code works, and are the
+source material for HTML explainers used to study the project by reverse engineering.
+
+### M0 — Foundation
+**Deliverables:** repository skeleton, `pyproject.toml` + lock, Docker Compose with PostgreSQL,
+Alembic initialised with empty `meta`/`raw`/`ml` schemas, Makefile, `.env.example`, pre-commit
+(ruff), GitHub Actions running lint + pytest against a PostgreSQL service container.
+**Acceptance:** a fresh clone runs `make up && make migrate && make test` successfully; CI is
+green; no secrets committed.
+
+### M1 — Extract and raw layer
+**Deliverables:** extractor (manifest, diff, retries, checksums), loader (envelope validation,
+replace-by-match, COPY), `meta` bookkeeping, drift detection, synthetic fixtures, CLI commands.
+**Acceptance:** PL 2015/16 loads end to end; a second run downloads and changes nothing; a modified
+fixture match fully replaces its events; every raw row traces to file + commit + run; counts of
+matches, events, shots and goals are reported.
+
+### M2 — Staging and core (dbt)
+**Deliverables:** dbt project, staging and core models, schema YAML with descriptions, §8 tests,
+quarantine model, `dq_results` capture, `docs/source_semantics.md`.
+**Acceptance:** `dbt build` passes on fixtures and on PL 2015/16; reconciliation test passes or
+every exception is explained; `dbt docs` lineage renders.
+
+### M3 — Marts and dashboard v1 (no model yet)
+**Deliverables:** `mart_coverage`, `mart_match_shots`, `mart_match_summary`, `mart_player_season`,
+`mart_club_season`, `mart_club_match_trend`, `mart_league_table`, `mart_league_season` (with StatsBomb xG as the interim xG column, clearly labelled); Overview, Match Explorer, Player
+Analysis, Club Analysis, League Analysis (Premier League 2015/16) and Data Quality pages.
+**Acceptance:** the computed Premier League 2015/16 table matches the official final table;
+filters query correct records; no source edits needed to change selection; empty
+and error states handled. The project is a complete data product at this point.
+
+### M4 — Features, models and batch scoring
+**Deliverables:** `features.shot_model_input`, shared geometry module, split, baseline, Logistic
+Regression, evaluation report, `ml.model_registry`, batch scoring, marts switched to the active
+model, Model Evaluation page.
+**Acceptance:** train/test matches disjoint (tested); preprocessing fitted on training only
+(tested); log loss, Brier, ROC-AUC and reliability diagram reported for baseline, model and
+StatsBomb benchmark; results reproducible from documented commands.
+
+### M5 — Orchestration, incremental loads, scale
+**Deliverables:** Airflow Compose profile and image; `goallens_pipeline` and `goallens_train` DAGs;
+scope extended to the other 2015/16 leagues; cross-league comparison on the League Analysis page; `fact_events` converted to an incremental model
+(`delete+insert` on `match_id`) if full rebuilds become slow, with before/after timings.
+**Acceptance:** DAGs pass integrity tests; adding a league is a configuration change only; a rerun
+at the same commit is a no-op; the Bundesliga is
+classified `single_club` and does not appear in league analysis.
+
+### M6 — Delivery
+**Deliverables:** README (architecture diagram, setup, run, attribution, limitations), ADRs,
+screenshots or a short demo, a short English
+analysis article built on the club and league marts (Leicester City 2015/16: chance quality or
+overperformance?), `dbt docs` snapshot, future-work section.
+**Acceptance:** a developer reproduces extraction → dashboard from a clean machine using the
+README alone.
+
+---
+
+## 16. Testing Strategy
+
+| Layer | Tests |
+|---|---|
+| Unit (pytest) | distance/angle for known coordinates; target mapping incl. unknown outcomes; absent-flag → false; manifest diff logic; drift detection; feature allowlist excludes §4.4 fields; predictions finite and in `[0, 1]` |
+| Integration (pytest + PostgreSQL) | load fixtures twice → identical state; changed match replaces stale events; mid-match failure rolls back; repository functions return expected columns; saved model reloads and reproduces a fixed prediction; predictor rejects a mismatched artifact |
+| Data (dbt) | all §8 tests, on fixtures in CI and on real data in every run |
+| ML | train/test match sets disjoint; preprocessing fitted only on training rows; evaluation returns expected metric keys |
+| DAG | DAGs import without errors; expected task ids and dependencies; no top-level database calls |
+
+Synthetic fixtures contain at least: two matches, a goal, a blocked shot, an in-game penalty, a
+shootout (`period = 5`), an own goal, a shot without flags, a shot with an out-of-range location,
+and an unknown JSON key (to exercise drift detection).
+
+---
+
+## 17. Future Extensions (only after M6)
+
+1. Gradient boosting challenger, tuned on validation data only.
+2. Freeze-frame features (defenders between shooter and goal, goalkeeper position).
+3. 360 data for competitions that have it.
+4. Calibration and uncertainty reporting.
+5. FastAPI prediction service.
+6. Champions League and recent-season analysis through a second, properly licensed data source,
+   including entity matching of clubs and players across sources.
+7. Expected points (xPts), simulated from shot-level xG.
+8. International tournaments with complete data (World Cup 2018/2022, Euro 2020/2024).
+9. Containerised deployment of the dashboard.
+
+---
+
+## 18. Risks and Mitigations
+
+| Risk | Mitigation |
+|---|---|
+| Source schema changes | Envelope validation, drift detection, pinned commit |
+| Source corrections | `last_updated` + checksum diff, replace-by-match |
+| Target mapping mistakes | `accepted_values` test, reconciliation test, documented semantics |
+| Target leakage | Explicit allowlist + test, chronological match-level split |
+| Alembic and dbt conflicting over objects | Schema ownership rule (§5.3) |
+| Airflow and dbt dependency conflicts | Separate dbt virtual environment in the Airflow image |
+| Laptop resources (Airflow needs several GB of RAM) | Airflow in an optional Compose profile; pipeline also runs via Make |
+| Disk usage (~1.2 GB JSON for Phase 1; ~5 GB for Phase 2) | Landing zone per commit; documented cleanup command |
+| Slow transformations at Phase 2 scale | Measure first; incremental `fact_events`; indexes |
+| Partial coverage misread as a full season | `coverage_class` gates club and league marts (§3.5); dashboard explains unavailable competitions |
+| Poor calibration | Brier + reliability diagram; calibrate on validation only |
+| Misleading player comparisons | Sample sizes shown, npxG, explicit caveats |
+| Model artifact mismatch | Registry checksum + feature-list check at load time |
+| Unclear data rights | Attribution per README; no redistribution of raw files |
+
+---
+
+## 19. Definition of Done
+
+- [ ] Source, pinned commit, scope and usage terms documented; attribution shown.
+- [ ] Extraction and loading are idempotent, incremental and tested.
+- [ ] Every raw row traces to source file, commit and pipeline run.
+- [ ] dbt builds staging, core, features and marts; all error-severity tests pass.
+- [ ] Data-quality results, rejects and drift are stored and visible in the dashboard.
+- [ ] Airflow DAGs run the full pipeline and training; the pipeline also runs without Airflow.
+- [ ] Baseline and Logistic Regression evaluated on held-out matches against the StatsBomb benchmark.
+- [ ] Log loss, Brier, ROC-AUC and reliability diagram reported.
+- [ ] Leakage and split-integrity tests pass.
+- [ ] Predictions are batch-scored into PostgreSQL and served by the dashboard.
+- [ ] CI is green on a clean environment.
+- [ ] README covers setup, pipeline, training, dashboard, testing, limitations and next steps.

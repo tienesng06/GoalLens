@@ -1,0 +1,18 @@
+# Tài liệu theo module
+
+Mục đích: đọc để hiểu lại dự án theo hướng reverse engineering, đi từ hệ thống đã chạy ngược về
+lý do nó được xây như vậy. Mỗi milestone có một file, viết sau khi code của milestone đó đã chạy
+và có test.
+
+| File | Nội dung | Trạng thái |
+|---|---|---|
+| [00_foundation.md](00_foundation.md) | Môi trường, PostgreSQL, cấu hình, migration, test, CI | Xong |
+
+## Cấu trúc chung của mỗi file
+
+1. **Bài toán:** module giải quyết vấn đề gì, thiếu nó thì hỏng ở đâu.
+2. **Bản đồ:** các file liên quan và luồng chạy.
+3. **Công nghệ và phương pháp:** là gì, vì sao chọn, phương án đã loại, đánh đổi.
+4. **Đọc code theo thứ tự:** nên mở file nào trước, chú ý điều gì.
+5. **Tự phá để hiểu:** thí nghiệm nhỏ kèm kết quả mong đợi.
+6. **Câu hỏi tự kiểm tra:** gồm câu có thể gặp khi phỏng vấn, có đáp án.
