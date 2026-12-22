@@ -5,3 +5,5 @@ __pycache__/
 .ruff_cache/
 /data/
 /models/
+dbt/goallens/target/
+dbt/goallens/logs/

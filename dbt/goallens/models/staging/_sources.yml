@@ -1,0 +1,37 @@
+version: 2
+
+sources:
+  - name: raw
+    description: Raw layer written by goallens load (Alembic owns these tables, SPEC §5.3).
+    schema: raw
+    tables:
+      - name: competitions
+        description: One row per competition × season from competitions.json.
+        data_tests:
+          - unique:
+              column_name: "(competition_id || ':' || season_id)"
+        columns:
+          - name: competition_id
+            data_tests: [not_null]
+          - name: season_id
+            data_tests: [not_null]
+      - name: matches
+        description: One row per match, with its run and file ids.
+        columns:
+          - name: match_id
+            data_tests: [unique, not_null]
+      - name: lineups
+        description: One row per match × team; payload holds the team's lineup.
+        data_tests:
+          - unique:
+              column_name: "(match_id || ':' || team_id)"
+        columns:
+          - name: match_id
+            data_tests: [not_null]
+          - name: team_id
+            data_tests: [not_null]
+      - name: events
+        description: One row per event; payload is the source event object.
+        columns:
+          - name: event_id
+            data_tests: [unique, not_null]

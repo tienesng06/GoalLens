@@ -3,7 +3,7 @@
 Current state of the project for a new session. Rules for this file are in
 [CLAUDE.md](../CLAUDE.md#handoff-file).
 
-**Last updated:** 2026-12-22, step 0 of M2 done; approved plan saved; no dbt code yet
+**Last updated:** 2026-12-22, M2 dbt project skeleton committed; staging models next
 
 ## Milestones
 
@@ -24,7 +24,9 @@ The approved plan, with its decisions, expected numbers and verification steps, 
 - [x] Step 0, own commit: load stats counted rolled-back work. `_Run.transaction()` adds
   `files_registered`, `rejected` and `drift` only after the commit. Proof:
   `test_stats_count_only_committed_work` (fails on `69a2dff`, passes now; 50 tests)
-- [ ] dbt project, sources, seed, dependency group (`default-groups` must keep `dev`)
+- [x] dbt project, sources, seed, dependency group. Proof: `dbt seed` and `dbt test` on the
+  real DB pass (15 source and seed tests); `uv sync --locked` installs dev and dbt. By hand:
+  `set -a; . ./.env; set +a; cd dbt/goallens && uv run dbt build --profiles-dir .`
 - [ ] Staging models
 - [ ] Core models, `minutes_played`, `coverage_class`
 - [ ] dbt tests, including score reconciliation per match and team

@@ -1,0 +1,27 @@
+version: 2
+
+seeds:
+  - name: expected_season_matches
+    description: >
+      Number of teams and league matches expected in a competition-season, used for
+      coverage_class (SPEC §3.5). A season is `full` only if it has a row here. Single-club
+      seasons need no row.
+    config:
+      column_types:
+        competition_id: integer
+        season_id: integer
+        teams: integer
+        expected_matches: integer
+    columns:
+      - name: competition_id
+        data_tests: [not_null]
+      - name: season_id
+        data_tests: [not_null]
+      - name: teams
+        data_tests: [not_null]
+      - name: expected_matches
+        description: teams × (teams − 1), a double round robin.
+        data_tests: [not_null]
+    data_tests:
+      - unique:
+          column_name: "(competition_id || ':' || season_id)"

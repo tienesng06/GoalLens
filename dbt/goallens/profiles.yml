@@ -1,0 +1,14 @@
+# Connection comes only from the environment: goallens transform passes it from Settings
+# (src/goallens/config.py). By hand: uv run --env-file .env dbt ... (see README).
+goallens:
+  target: default
+  outputs:
+    default:
+      type: postgres
+      host: "{{ env_var('POSTGRES_HOST', 'localhost') }}"
+      port: "{{ env_var('POSTGRES_PORT', '5432') | int }}"
+      user: "{{ env_var('POSTGRES_USER', 'goallens') }}"
+      password: "{{ env_var('POSTGRES_PASSWORD') }}"
+      dbname: "{{ env_var('POSTGRES_DB', 'goallens') }}"
+      schema: core
+      threads: 4

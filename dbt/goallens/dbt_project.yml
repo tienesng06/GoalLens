@@ -1,0 +1,25 @@
+name: goallens
+version: "0.1.0"
+config-version: 2
+profile: goallens
+
+model-paths: [models]
+seed-paths: [seeds]
+test-paths: [tests]
+macro-paths: [macros]
+
+flags:
+  send_anonymous_usage_stats: false
+
+models:
+  goallens:
+    staging:
+      +schema: staging
+      +materialized: view
+    core:
+      +schema: core
+      +materialized: table
+
+seeds:
+  goallens:
+    +schema: core
