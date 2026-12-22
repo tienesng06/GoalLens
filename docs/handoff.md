@@ -3,7 +3,7 @@
 Current state of the project for a new session. Rules for this file are in
 [CLAUDE.md](../CLAUDE.md#handoff-file).
 
-**Last updated:** 2026-12-22, M2 core models committed; dbt tests next
+**Last updated:** 2026-12-22, M2 dbt tests committed; dq_results and goallens transform next
 
 ## Milestones
 
@@ -32,7 +32,11 @@ The approved plan, with its decisions, expected numbers and verification steps, 
 - [x] Core models, `minutes_played`, `coverage_class`. Proof: full `dbt build` on the real DB,
   111 pass in 16 s; row counts match the plan's expected numbers. Deviation: a 7th staging
   model `stg_starting_xi` flattens the `Starting XI` lineup, which `stg_events` does not carry
-- [ ] dbt tests, including score reconciliation per match and team
+- [x] dbt tests, including score reconciliation per match and team. Proof: full `dbt build`
+  on the real DB, 145 pass, 1 warn (`fact_shots_location_in_pitch`: the corner shot at
+  [120.2, 1.0]), 17 s. Deviation: the `''` name check is a singular test, not a generic one
+  (one use only). All 59 real dismissals happen on the pitch, so the off-pitch card rule is
+  covered only by the fixture
 - [ ] `meta.dq_results` and `goallens transform`
 - [ ] Fixtures for the data traps, and pytest on the `_test` database
 - [ ] Verification on real data, `docs/source_semantics.md`, module document, SPEC and README

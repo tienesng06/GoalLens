@@ -95,11 +95,17 @@ models:
           column_name: "(match_id || ':' || player_id)"
     columns:
       - name: match_id
-        data_tests: [not_null]
+        data_tests:
+          - not_null
+          - relationships:
+              arguments: {to: ref('dim_match'), field: match_id}
       - name: team_id
         data_tests: [not_null]
       - name: player_id
-        data_tests: [not_null]
+        data_tests:
+          - not_null
+          - relationships:
+              arguments: {to: ref('dim_player'), field: player_id}
       - name: is_starter
         description: In the team's "Starting XI" event (lineups miss some starters).
         data_tests: [not_null]
@@ -115,13 +121,37 @@ models:
           Actual minutes on the pitch, added time included, periods 1-4 only. Playing a whole
           match gives dim_match.duration_seconds / 60 (96.4 on average in PL 2015/16), not 90, so
           per-90 values are about 7% lower than on sites that count 90 minutes per match.
-        data_tests: [not_null]
+        data_tests:
+          - not_null
+          - in_range:
+              name: fact_player_appearances_minutes_within_match
+              description: >
+                Between 0 and the match's duration, rounded like minutes_played. NULL is skipped.
+              arguments:
+                min_value: 0
+                max_value: >-
+                  (select round(d.duration_seconds / 60, 2) from {{ ref('dim_match') }} as d
+                  where d.match_id = t.match_id)
 
   - name: fact_events
     description: One row per event, shootout included.
     columns:
       - name: event_id
         data_tests: [unique, not_null]
+      - name: match_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments: {to: ref('dim_match'), field: match_id}
+      - name: team_id
+        data_tests:
+          - relationships:
+              arguments: {to: ref('dim_team'), field: team_id}
+      - name: player_id
+        description: NULL for events without a player (team events such as Half End).
+        data_tests:
+          - relationships:
+              arguments: {to: ref('dim_player'), field: player_id}
       - name: has_valid_location
         description: >
           Location present and within 0 ≤ x ≤ 120, 0 ≤ y ≤ 80. A missing location is normal for
@@ -137,11 +167,68 @@ models:
     columns:
       - name: shot_id
         data_tests: [unique, not_null]
+      - name: match_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments: {to: ref('dim_match'), field: match_id}
+      - name: team_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments: {to: ref('dim_team'), field: team_id}
+      - name: player_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments: {to: ref('dim_player'), field: player_id}
+      - name: period
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [1, 2, 3, 4]
+                quote: false
+      - name: x
+        data_tests:
+          - in_range:
+              description: 0 ≤ x ≤ 120 where has_valid_location. NULL is skipped.
+              arguments: {min_value: 0, max_value: 120}
+              config: {where: has_valid_location}
+      - name: y
+        data_tests:
+          - in_range:
+              description: 0 ≤ y ≤ 80 where has_valid_location. NULL is skipped.
+              arguments: {min_value: 0, max_value: 80}
+              config: {where: has_valid_location}
       - name: has_valid_location
         description: >
           Location within 0 ≤ x ≤ 120, 0 ≤ y ≤ 80. False rows are kept and listed in
           flagged_events; M4 drops them from training.
-        data_tests: [not_null]
+        data_tests:
+          - not_null
+          - accepted_values:
+              name: fact_shots_location_in_pitch
+              description: Warns about shots outside the pitch (PL 2015/16 has 1, see flagged_events).
+              arguments:
+                values: [true]
+                quote: false
+              config: {severity: warn}
+      - name: body_part
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['Right Foot', 'Left Foot', 'Head', 'Other']
+      - name: shot_type
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['Open Play', 'Free Kick', 'Penalty', 'Corner', 'Kick Off']
+      - name: play_pattern
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['Regular Play', 'From Corner', 'From Free Kick', 'From Throw In',
+                  'Other', 'From Counter', 'From Goal Kick', 'From Keeper', 'From Kick Off']
       - name: is_penalty
         data_tests: [not_null]
       - name: is_goal
@@ -149,7 +236,13 @@ models:
         meta: {post_shot: true}
         data_tests: [not_null]
       - name: outcome_name
+        description: Unknown outcomes fail this test instead of mapping silently to no goal.
         meta: {post_shot: true}
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['Blocked', 'Goal', 'Off T', 'Post', 'Saved', 'Saved Off Target',
+                  'Saved to Post', 'Wayward']
       - name: end_x
         meta: {post_shot: true}
       - name: end_y
@@ -159,6 +252,10 @@ models:
       - name: statsbomb_xg
         description: StatsBomb's own model output. For benchmarking only.
         meta: {post_shot: true}
+        data_tests:
+          - in_range:
+              description: Between 0 and 1. NULL is skipped.
+              arguments: {min_value: 0, max_value: 1}
       - name: deflected
         meta: {post_shot: true}
       - name: saved_off_target
