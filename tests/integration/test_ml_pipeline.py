@@ -6,6 +6,7 @@ matches. The last test transforms again, which removes them, and takes the model
 
 import json
 import pickle
+from datetime import timedelta
 
 import pytest
 from sqlalchemy import text
@@ -13,7 +14,13 @@ from sqlalchemy import text
 from goallens.db import repository
 from goallens.load import LOCK_KEY, LoadLocked
 from goallens.ml import ModelError, evaluate, registry, shot_features
-from goallens.ml.dataset import development_shots, find_split, held_out_shots
+from goallens.ml.dataset import (
+    Split,
+    development_shots,
+    find_split,
+    held_out_shots,
+    training_penalties,
+)
 from goallens.ml.evaluate import run_evaluate
 from goallens.ml.experiment import run_experiment
 from goallens.ml.report import evaluation_report
@@ -116,6 +123,19 @@ def test_partitions_read_from_the_database_share_no_match(trained, engine):
     assert a and b and c and not (a & b or a & c or b & c)
     assert sum(map(len, parts)) == total
     assert max(parts[1]["match_date"]) <= split.validation_end < min(parts[2]["match_date"])
+
+
+def test_penalties_after_the_training_period_are_not_counted(league, engine):
+    """The fixtures have one penalty, scored."""
+    [(day,)] = rows(
+        engine,
+        "SELECT match_date FROM core.fact_shots INNER JOIN core.dim_match USING (match_id) "
+        "WHERE is_penalty",
+    )
+    with engine.connect() as conn:
+        assert training_penalties(conn, SCOPE, Split(day, day + timedelta(9))) == (1, 1)
+        with pytest.raises(ModelError, match="no penalty in the training period"):
+            training_penalties(conn, SCOPE, Split(day - timedelta(1), day + timedelta(9)))
 
 
 def test_training_and_experiments_do_not_depend_on_the_test_rows(trained, league, engine, reports):

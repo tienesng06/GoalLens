@@ -220,6 +220,39 @@ models:
         description: Home points per match - away points per match.
 
 unit_tests:
+  - name: a_missing_prediction_is_null_not_statsbomb_xg
+    description: >
+      assert_every_shot_is_scored stops the build first; if it were removed, not_null on xg must
+      still see the gap.
+    model: mart_match_shots
+    given:
+      - input: source('ml', 'model_registry')
+        rows:
+          - {model_version: model-a, is_active: true}
+          - {model_version: model-b, is_active: false}
+      - input: source('ml', 'shot_predictions')
+        rows:
+          - {shot_id: 00000000-0000-0000-0000-000000000001, model_version: model-a, predicted_xg: 0.4, method: model}
+          - {shot_id: 00000000-0000-0000-0000-000000000002, model_version: model-b, predicted_xg: 0.5, method: model}
+      - input: ref('fact_shots')
+        rows:
+          - {shot_id: 00000000-0000-0000-0000-000000000001, match_id: 1, team_id: 10, player_id: 5, statsbomb_xg: 0.1}
+          - {shot_id: 00000000-0000-0000-0000-000000000002, match_id: 1, team_id: 20, player_id: 5, statsbomb_xg: 0.2}
+      - input: ref('dim_match')
+        rows:
+          - {match_id: 1, home_team_id: 10, away_team_id: 20}
+      - input: ref('dim_team')
+        rows:
+          - {team_id: 10, team_name: Home}
+          - {team_id: 20, team_name: Away}
+      - input: ref('dim_player')
+        rows:
+          - {player_id: 5, player_name: Player}
+    expect:
+      rows:
+        - {shot_id: 00000000-0000-0000-0000-000000000001, xg: "0.400000", xg_source: model-a, xg_method: model}
+        - {shot_id: 00000000-0000-0000-0000-000000000002, xg: null, xg_source: model-a, xg_method: null}
+
   - name: single_club_season_keeps_only_that_club
     description: The opponents of a single_club season have too few matches for club analysis.
     model: mart_club_season
