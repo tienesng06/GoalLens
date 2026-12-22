@@ -190,8 +190,8 @@ seed: a loaded season that has no seed row and no club in every match
 (`assert_seasons_have_seed`), and a seeded season with fewer matches than expected
 (`assert_matches_not_below_expected`).
 
-- Near-complete seasons show the number of missing matches. Their computed table can differ from
-  the official one.
+- Near-complete seasons name their missing matches (seed `missing_matches`). Their computed table
+  differs from the official one by exactly those matches (tested); outside scores never enter a mart.
 - Champions League analysis is therefore not possible with this source beyond individual matches.
   It needs another, properly licensed source (§17).
 - Knockout tournaments such as the World Cup have no league table and are outside this
@@ -586,7 +586,7 @@ Definitions:
 | Reconciliation | match score = shot goals + own goals (§4.3) |
 | Volume | each loaded match has > 0 events and a plausible shot count (warn outside 5–60) |
 | Season totals | in each `full` league, summed goals for = goals against and summed xG for = xG against; each club's goals and xG equal those in `dim_match` and `fact_shots` (the only check for `single_club`); each club's points derive from its match results; player-season totals equal core |
-| Official table | `mart_league_table` equals the official final table in every column, for each `full` season in the seed `official_league_tables` |
+| Official table | every `full` season has a complete table in the seed `official_league_tables`, and `mart_league_table` equals it in every column. Matches the source lacks are named with their score in the seed `missing_matches`, exactly as many as are missing, and added before comparing; only for such a season is `rank` not compared |
 | Unit tests | `coverage_class` rules, tied ranks, the 5-match window, `single_club` filtering, on made-up rows |
 | Coverage class | `mart_league_*` contain only `full` competition-seasons |
 | Coverage | each loaded match has events and a lineup for exactly two teams (a broken match already fails the load run); matches loaded versus expected is reported in `dim_competition_season`, with a `warn` test when below |

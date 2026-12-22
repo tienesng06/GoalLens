@@ -108,7 +108,8 @@ def dbt(settings, *args) -> int:
 def full_season(built, engine, settings):
     """Rebuild with a 2-team, 2-match season expected, so the fixture season becomes full.
 
-    The official-table test is left out: the fixture teams are not in the real table.
+    The official-table tests are left out: the fixture teams are not in the real table. They have
+    their own tests in test_official_table.py.
     """
     with engine.begin() as conn:
         conn.execute(
@@ -117,8 +118,10 @@ def full_season(built, engine, settings):
                 "WHERE competition_id = 2 AND season_id = 27"
             )
         )
-    official = "assert_league_table_matches_official"
-    exit_code = dbt(settings, "build", "--select", "dim_competition_season+", "--exclude", official)
+    official = ("assert_league_table_matches_official", "assert_official_table_is_complete")
+    exit_code = dbt(
+        settings, "build", "--select", "dim_competition_season+", "--exclude", *official
+    )
     assert exit_code == 0
 
 

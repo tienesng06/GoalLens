@@ -195,10 +195,6 @@ def test_league_season_averages(full_season, engine):
     ]
 
 
-def test_official_table_test_catches_a_wrong_table(full_season, settings):
-    assert dbt(settings, "test", "--select", "assert_league_table_matches_official") == 1
-
-
 def test_a_full_season_without_a_tiebreak_rule_is_an_error(full_season, engine, settings):
     check = ("test", "--select", "assert_full_seasons_have_tiebreak")
     change = text(

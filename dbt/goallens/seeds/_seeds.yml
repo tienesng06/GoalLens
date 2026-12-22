@@ -40,7 +40,7 @@ seeds:
 
   - name: official_league_tables
     description: >
-      Official final league tables, compared with mart_league_table by
+      Official final league tables, one for every full season, compared with mart_league_table by
       assert_league_table_matches_official. Premier League 2015/16 comes from Wikipedia,
       "2015–16 Premier League", revision 1391275729 (CC BY-SA 4.0), which cites the Premier League:
       https://en.wikipedia.org/w/index.php?oldid=1391275729. Written by
@@ -53,3 +53,26 @@ seeds:
     data_tests:
       - unique:
           column_name: "(competition_id || ':' || season_id || ':' || team_id)"
+
+  - name: missing_matches
+    description: >
+      Matches of a full season that the source does not have, with their official score. They explain
+      why the computed table differs from the official one: assert_league_table_matches_official adds
+      them before comparing. They never enter a mart's numbers. The scores come from the results grid
+      of the page that official_league_tables cites.
+    config:
+      column_types:
+        competition_id: integer
+        season_id: integer
+        home_team_id: integer
+        away_team_id: integer
+        home_score: integer
+        away_score: integer
+    columns:
+      - name: home_score
+        data_tests: [not_null]
+      - name: away_score
+        data_tests: [not_null]
+    data_tests:
+      - unique:
+          column_name: "(competition_id || ':' || season_id || ':' || home_team_id || ':' || away_team_id)"
