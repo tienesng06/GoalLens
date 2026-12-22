@@ -1,6 +1,7 @@
 """Shot map and shot table. StatsBomb pitch: 120 × 80, every team shoots at x = 120.
 
-The map shows the attacking half with the goal at the top, so y runs left to right.
+The map shows the attacking half with the goal at the top, so y runs left to right. It fills its
+column, and one pitch unit has the same length on both axes.
 """
 
 import math
@@ -11,7 +12,8 @@ import streamlit as st
 
 from components.common import BLUE, GREY, GRID, show_table, xg_label
 
-UNIT = 5.5  # pixels per pitch unit, the same on both axes
+UNIT = 5.5  # largest number of pixels per pitch unit
+LEGENDS = 185  # pixels of height for the two legends and the padding
 GOAL, NO_GOAL = "Bàn thắng", "Không thành bàn"
 SITUATIONS = {
     "open_play": "Bóng sống",
@@ -54,8 +56,12 @@ def shot_map(shots: pd.DataFrame, xg_name: str) -> alt.LayerChart:
         time=shown["minute"].astype(str) + "'",
     )
     bottom = min(60, shown["x"].min() - 2) if len(shown) else 60
-    across = alt.X("y:Q", scale=alt.Scale(domain=[-1, 81], nice=False), axis=None)
-    along = alt.Y("x:Q", scale=alt.Scale(domain=[bottom, 123], nice=False), axis=None)
+    # The size of the plot is known only in the browser, once the legends have taken their part. A
+    # narrow column shows more of the pitch below the shots, a wide one leaves room on the right.
+    unit = f"min(width / 82, height / {123 - bottom})"
+    right, low = alt.ExprRef(f"width / {unit} - 1"), alt.ExprRef(f"123 - height / {unit}")
+    across = alt.X("y:Q", scale=alt.Scale(domain=[-1, right], nice=False), axis=None)
+    along = alt.Y("x:Q", scale=alt.Scale(domain=[low, 123], nice=False), axis=None)
     pitch = (
         alt.Chart(_pitch_lines())
         .mark_line(color=GRID, strokeWidth=1.5, clip=True)
@@ -73,15 +79,19 @@ def shot_map(shots: pd.DataFrame, xg_name: str) -> alt.LayerChart:
                 "result:N",
                 title="Kết quả",
                 scale=alt.Scale(domain=results, range=[BLUE, "transparent"]),
+                legend=alt.Legend(orient="top"),
             ),
             stroke=alt.Stroke(
-                "result:N", title="Kết quả", scale=alt.Scale(domain=results, range=[BLUE, GREY])
+                "result:N",
+                title="Kết quả",
+                scale=alt.Scale(domain=results, range=[BLUE, GREY]),
+                legend=alt.Legend(orient="top"),
             ),
             size=alt.Size(
                 "xg:Q",
                 title="xG",
                 scale=alt.Scale(domain=[0, 1], range=[30, 600]),
-                legend=alt.Legend(values=[0.05, 0.3, 0.8], format=".2f"),
+                legend=alt.Legend(orient="bottom", values=[0.05, 0.3, 0.8], format=".2f"),
             ),
             tooltip=[
                 alt.Tooltip("player_name:N", title="Cầu thủ"),
@@ -96,9 +106,9 @@ def shot_map(shots: pd.DataFrame, xg_name: str) -> alt.LayerChart:
     )
     return (
         (pitch + points)
-        .properties(width=82 * UNIT, height=(123 - bottom) * UNIT)
+        .properties(height=(123 - bottom) * UNIT + LEGENDS)
         .configure_view(stroke=None)
-        .configure_legend(orient="bottom", labelColor=GREY, titleColor=GREY)
+        .configure_legend(labelColor=GREY, titleColor=GREY)
     )
 
 
@@ -107,7 +117,7 @@ def show_shot_map(shots: pd.DataFrame, source: str | None, title: str) -> None:
     if shots.empty:
         st.info("Không có cú sút nào.")
         return
-    st.altair_chart(shot_map(shots, xg_label(source)), width="content")
+    st.altair_chart(shot_map(shots, xg_label(source)), width="stretch")
     outside = shots[~shots["has_valid_location"]]
     if len(outside):
         places = ", ".join(f"({x:g}; {y:g})" for x, y in zip(outside.x, outside.y, strict=True))

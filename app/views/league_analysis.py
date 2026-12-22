@@ -27,26 +27,34 @@ season = pick_season(seasons)
 table = read(repository.league_table, int(season.competition_id), int(season.season_id))
 xg = xg_label(read(repository.xg_source))
 
-top = st.columns(4)
-top[0].metric("Bàn mỗi trận", f"{season.goals_per_match:.2f}")
-top[1].metric("Cú sút mỗi trận", f"{season.shots_per_match:.1f}")
-top[2].metric(f"{xg}, mỗi trận", f"{season.xg_per_match:.2f}")
-top[3].metric("Tỉ lệ chuyển hóa", f"{season.conversion_rate:.1%}", help="Bàn từ cú sút / cú sút.")
-bottom = st.columns(4)
-bottom[0].metric(
+top = st.container(horizontal=True, gap="large")
+top.metric("Bàn mỗi trận", f"{season.goals_per_match:.2f}", width="content")
+top.metric("Cú sút mỗi trận", f"{season.shots_per_match:.1f}", width="content")
+top.metric(f"{xg}, mỗi trận", f"{season.xg_per_match:.2f}", width="content")
+top.metric(
+    "Tỉ lệ chuyển hóa",
+    f"{season.conversion_rate:.1%}",
+    help="Bàn từ cú sút / cú sút.",
+    width="content",
+)
+# Each box is as wide as its text and wraps to the next line, so nothing is cut off.
+bottom = st.container(horizontal=True, gap="large")
+bottom.metric(
     "% thắng nhà – hòa – thắng khách",
     " – ".join(
         f"{100 * rate:.0f}"
         for rate in (season.home_win_rate, season.draw_rate, season.away_win_rate)
     ),
+    width="content",
 )
-bottom[1].metric(
+bottom.metric(
     "Lợi thế sân nhà (điểm/trận)",
     f"{season.home_advantage:+.2f}",
     help="Điểm mỗi trận trên sân nhà trừ sân khách.",
+    width="content",
 )
-bottom[2].metric("xG mỗi cú sút", f"{season.xg_per_shot:.3f}")
-bottom[3].metric("Cách biệt nhất – bét", f"{season.points_spread:.0f} điểm")
+bottom.metric("xG mỗi cú sút", f"{season.xg_per_shot:.3f}", width="content")
+bottom.metric("Cách biệt nhất – bét", f"{season.points_spread:.0f} điểm", width="content")
 
 st.subheader("Bảng xếp hạng và thứ hạng theo hiệu số xG")
 show_table(

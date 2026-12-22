@@ -46,25 +46,47 @@ def test_xg_label_names_the_source():
     assert xg_label("logreg-1") == "xG (mô hình logreg-1)"
 
 
+SHOT = {
+    "player_name": "P",
+    "team_name": "T",
+    "opponent_name": "O",
+    "minute": 5,
+    "outcome_name": "Goal",
+    "situation": "set_piece",
+    "xg": 0.1,
+    "is_goal": True,
+    "has_valid_location": True,
+}
+
+
 def test_shot_map_leaves_out_invalid_locations_and_fits_long_shots():
-    shot = {
-        "player_name": "P",
-        "team_name": "T",
-        "opponent_name": "O",
-        "minute": 5,
-        "outcome_name": "Goal",
-        "situation": "set_piece",
-        "xg": 0.1,
-    }
     shots = pd.DataFrame(
         [
-            shot | {"x": 120.2, "y": 1.0, "is_goal": True, "has_valid_location": False},
-            shot | {"x": 108.0, "y": 40.0, "is_goal": True, "has_valid_location": True},
-            shot | {"x": 40.0, "y": 40.0, "is_goal": False, "has_valid_location": True},
+            SHOT | {"x": 120.2, "y": 1.0, "is_goal": True, "has_valid_location": False},
+            SHOT | {"x": 108.0, "y": 40.0, "is_goal": True, "has_valid_location": True},
+            SHOT | {"x": 40.0, "y": 40.0, "is_goal": False, "has_valid_location": True},
         ]
     )
     chart = shot_map(shots, "xG")
     data = chart.layer[1].data
     assert data["x"].tolist() == [40.0, 108.0]
     assert data["result"].tolist()[1] == GOAL
-    assert chart.to_dict()["layer"][1]["encoding"]["y"]["scale"]["domain"][0] < 40.0
+    # The view is 123 - 38 units high: from 2 units below the shot at x = 40 to above the goal.
+    assert (
+        "height / 85" in chart.to_dict()["layer"][1]["encoding"]["y"]["scale"]["domain"][0]["expr"]
+    )
+
+
+def test_shot_map_is_not_mirrored_and_keeps_its_proportions():
+    """Seen from behind the attack, y = 0 is on the left and the goal (x = 120) at the top."""
+    shots = pd.DataFrame([SHOT | {"x": 110.0, "y": 10.0}])
+    chart = shot_map(shots, "xG")
+    assert chart.layer[1].data[["x", "y"]].to_numpy().tolist() == [[110.0, 10.0]]
+    for layer in chart.to_dict()["layer"]:
+        x, y = layer["encoding"]["x"], layer["encoding"]["y"]
+        assert (x["field"], y["field"]) == ("y", "x")
+        # Domains run from left to right and from bottom to top; the unit is the same on both.
+        unit = "min(width / 82, height / 63)"
+        assert x["scale"] == {"domain": [-1, {"expr": f"width / {unit} - 1"}], "nice": False}
+        low = {"expr": f"123 - height / {unit}"}
+        assert y["scale"] == {"domain": [low, 123], "nice": False}

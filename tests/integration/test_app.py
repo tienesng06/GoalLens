@@ -1,7 +1,8 @@
 """Dashboard pages on the synthetic fixtures, through Streamlit's AppTest (M3).
 
-AppTest.switch_page runs a page file directly, without the entry point. So the shared frame is
-tested on its own and through the entry point's default page, and each page's content alone.
+Every page runs through the entry point, as in the browser: AppTest.switch_page goes through
+st.navigation because the page files are not in a folder named pages/ (see app/streamlit_app.py).
+The frame's messages are also tested on a small page of their own.
 """
 
 from pathlib import Path
@@ -22,7 +23,7 @@ from tests.integration.test_repository import (
 pytestmark = pytest.mark.integration
 
 APP = Path(__file__).parents[2] / "app"
-PAGES = sorted(p.name for p in (APP / "pages").glob("*.py"))
+PAGES = sorted(p.name for p in (APP / "views").glob("*.py"))
 
 
 def forget():
@@ -41,13 +42,8 @@ def use_test_database(monkeypatch, test_db_url):
 
 
 def run_page(name) -> AppTest:
-    app = AppTest.from_file(str(APP / "pages" / name), default_timeout=30).run()
-    assert not app.exception
-    return app
-
-
-def run_entry() -> AppTest:
     app = AppTest.from_file(str(APP / "streamlit_app.py"), default_timeout=30).run()
+    app.switch_page(f"views/{name}").run()
     assert not app.exception
     return app
 
@@ -124,21 +120,20 @@ def test_frame_warns_about_a_load_newer_than_the_build(built, engine, undo_resul
     assert "load mới hơn build" in words(run_frame().main.warning)
 
 
-def test_entry_point_wraps_the_default_page_in_the_frame(built, monkeypatch):
-    app = run_entry()
-    assert app.title[0].value == "GoalLens"
+@pytest.mark.parametrize("name", PAGES)
+def test_every_page_is_in_the_frame(built, monkeypatch, name):
+    title = "GoalLens" if name == "overview.py" else name[:-3].replace("_", " ").title()
+    app = run_page(name)
+    assert app.title[0].value == title
     assert "StatsBomb Open Data" in words(app.sidebar.markdown)
     monkeypatch.setenv("POSTGRES_PORT", "1")
     forget()
-    assert "make up" in words(run_entry().error)
+    app = run_page(name)
+    assert "make up" in words(app.error)
+    assert "StatsBomb Open Data" in words(app.sidebar.markdown)
 
 
 # Pages, sparse season
-
-
-@pytest.mark.parametrize("name", PAGES)
-def test_page_renders_on_a_sparse_season(built, name):
-    assert run_page(name).title
 
 
 def test_overview_names_the_xg_source_and_the_partial_season(built):

@@ -26,14 +26,14 @@ fact_shots + dim_* ─► mart_match_shots ─┬─► mart_match_summary ─�
 fact_player_appearances ────────────────┴─► mart_player_season
 fact_*, flagged_events, dim_competition_season ─► mart_coverage
 
-marts.* + meta.* ─► repository.py ─► components/common.py (cache, khung, nhãn) ─► pages/*.py
+marts.* + meta.* ─► repository.py ─► components/common.py (cache, khung, nhãn) ─► views/*.py
 ```
 
 | File | Vai trò |
 |---|---|
 | `dbt/goallens/models/marts/*.sql` | 8 mart, dạng table |
 | `dbt/goallens/models/marts/_marts.yml` | Mô tả cột, data test và 4 unit test |
-| `dbt/goallens/tests/assert_*.sql` | 6 singular test mới cho marts |
+| `dbt/goallens/tests/assert_*.sql` | 7 singular test mới cho marts |
 | `dbt/goallens/seeds/official_league_tables.csv` | Bảng xếp hạng chính thức PL 2015/16 |
 | `scripts/fetch_official_table.py` | Tạo seed trên. Chỉ chạy tay, `make` không bao giờ gọi mạng để lấy nó |
 | `migrations/versions/0004_dq_results_unit_test.py` | `dq_results` nhận thêm loại `unit_test` |
@@ -41,7 +41,7 @@ marts.* + meta.* ─► repository.py ─► components/common.py (cache, khung,
 | `app/streamlit_app.py` | Điểm vào: khai báo 6 trang, bọc trang trong khung chung |
 | `app/components/common.py` | Đọc có cache, khung và thông báo lỗi, nhãn xG, chọn mùa, bảng |
 | `app/components/pitch.py` | Shot map và bảng cú sút |
-| `app/pages/*.py` | 6 trang |
+| `app/views/*.py` | 6 trang |
 
 ## 3. Công nghệ và phương pháp
 
@@ -72,17 +72,20 @@ tầng, nên công thức điểm chỉ nằm ở `mart_match_summary` và phép
 ### Ba loại kiểm tra bổ sung cho nhau
 - **Data test** chạy trên dữ liệu thật mỗi lần build. Nhưng dữ liệu thật chỉ có một mùa `full`, nên
   chúng không thấy được lỗi của `single_club` hay của hai đội bằng điểm.
-- **dbt unit test** đưa vào vài dòng giả và so kết quả với số viết tay. Chạy *trước* khi build model:
+- **dbt unit test** đưa vào vài dòng giả và so kết quả với số viết tay. dbt chỉ tính những cột có
+  trong `expect`: lỗi ở cột không liệt kê sẽ không lộ ra. Chạy *trước* khi build model:
   fail thì bảng cũ còn nguyên. Có 5: độ phủ, single_club, trung bình 5 trận, hạng bằng nhau, và mùa
   không đủ trận.
 - **pytest** kiểm tra số tính tay trên fixture, `repository.py` và từng trang.
 
-`assert_season_totals_balance` so mart với **core**, vì marts so với nhau thì có thể cùng sai. Tổng
-bàn thắng = tổng bàn thua chỉ áp dụng cho mùa `full`: ở mùa `single_club` chỉ có một phía.
+`assert_season_totals_balance` so mart với **core**, vì marts so với nhau thì có thể cùng sai. Nó
+so cả phản lưới, xG sân nhà/sân khách và tình huống cố định, ở cả hai phía. Tổng bàn thắng = tổng bàn
+thua chỉ áp dụng cho mùa `full`: ở mùa `single_club` chỉ có một phía.
 
 ### Bảng chính thức làm nguồn độc lập
 Mọi số khác đều bắt nguồn từ StatsBomb. Seed lấy từ Wikipedia, ghim ở một phiên bản (`oldid`), rồi
-commit CSV. Vì vậy `make test` và `make transform` không cần mạng cho bước này, và kết quả không đổi.
+commit CSV. Seed rỗng thì phép so sánh không có gì để so và vẫn pass, nên
+`assert_official_table_is_complete` đòi đủ 20 dòng. Vì vậy `make test` và `make transform` không cần mạng cho bước này, và kết quả không đổi.
 
 ### Streamlit, và một khung chung cho mọi trang
 Streamlit chạy lại cả file mỗi lần người dùng thao tác. Hai hệ quả:
@@ -90,6 +93,11 @@ Streamlit chạy lại cả file mỗi lần người dùng thao tác. Hai hệ 
   load mới nhất. Load hoặc transform xong thì khóa đổi, trang tự lấy số mới. Transform không tạo
   run, nên chỉ dùng `run_id` là chưa đủ.
 - **Kết nối ngắn.** Mỗi lần đọc mở rồi đóng ngay. Một transaction để treo sẽ chặn dbt đổi bảng.
+
+**Vì sao thư mục trang tên `views/`.** Streamlit coi thư mục `pages/` cạnh entrypoint là multipage kiểu
+cũ, cho tới khi `st.navigation` được gọi lần đầu. Trên server vừa khởi động, mở thẳng `/club_analysis`
+sẽ chạy riêng file trang: không attribution, không banner, mất DB thì văng exception. Vào trang chủ một
+lần thì lỗi biến mất, nên rất dễ bỏ sót. Tên khác `pages/` thì không còn chế độ cũ.
 
 `page_frame` in attribution, cảnh báo, rồi chạy trang. Nó phân biệt các tình huống:
 
@@ -111,6 +119,10 @@ Chỉ vẽ nửa sân tấn công, khung thành ở trên; có cú sút từ sâ
 thắng là chấm đặc, còn lại là vòng rỗng, nên không phải dựa vào màu. Cú sút có tọa độ ngoài sân không
 được vẽ nhưng có ghi chú, và vẫn được tính.
 
+Hình rộng bằng cột. Chỉ trình duyệt mới biết cột rộng bao nhiêu và chú thích chiếm bao nhiêu chiều cao,
+nên giới hạn trục là biểu thức Vega theo `width` và `height`. Nhờ vậy một đơn vị sân luôn dài bằng nhau
+ở hai trục: cột hẹp thì thấy thêm phần sân phía dưới, cột rộng thì chừa trống bên phải.
+
 **Phương án đã loại:** `mplsoccer` (thêm phụ thuộc chỉ để vẽ vài đường), mart cho `dq_results` (ghi
 sau `dbt build` nên luôn chậm một lần build), `SELECT` trực tiếp trong từng trang.
 
@@ -127,8 +139,8 @@ sau `dbt build` nên luôn chậm một lần build), `SELECT` trực tiếp tro
 | `mart_league_table` | 20 | 0,05 s |
 | `mart_league_season` | 1 | 0,09 s |
 
-- `make transform`: 214 node (2 seed, 17 table, 9 view, 181 data test, 5 unit test), 17,4 s. Kết quả:
-  213 pass, 1 warn (vẫn là cú sút ngoài sân của M2).
+- `make transform`: 215 node (2 seed, 17 table, 9 view, 182 data test, 5 unit test), 19,5 s. Kết quả:
+  214 pass, 1 warn (vẫn là cú sút ngoài sân của M2).
 - Bảng xếp hạng: 20/20 đội khớp bảng chính thức ở cả 8 cột.
 - Truy vấn của dashboard, trung vị 20 lần: 1,6–8,2 ms. Chậm nhất là `players` (8,2 ms) và
   `club_shots` (8,0 ms).
@@ -159,7 +171,7 @@ là thủ môn giỏi, hàng thủ gây khó, hay may mắn.
 4. `mart_league_table.sql`, `mart_club_match_trend.sql`: window function.
 5. `_marts.yml`, phần `unit_tests`; rồi `tests/assert_season_totals_balance.sql`.
 6. `src/goallens/db/repository.py`: `data_version`, `latest_build`, `freshness`.
-7. `app/streamlit_app.py` → `components/common.py` → `pages/match_explorer.py`.
+7. `app/streamlit_app.py` → `components/common.py` → `views/match_explorer.py`.
 8. `tests/integration/test_app.py`: cách kiểm tra một trang mà không cần trình duyệt.
 
 ```bash
@@ -185,7 +197,14 @@ Các thí nghiệm dưới đây đã được chạy thật.
 | Tính per 90 từ số phút đã làm tròn | `test_per_90_uses_exact_seconds` fail | Chỉ làm tròn khi hiển thị |
 | Tính tình huống cố định theo `shot_type` | 3 pytest fail | `shot_type` chỉ thấy cú đá phạt trực tiếp |
 | Khóa cache chỉ dùng lần load | Test `data_version` fail | Transform không tạo run |
-| Trang gọi thẳng, không qua khung | Test của entrypoint fail | `AppTest.switch_page` bỏ qua entrypoint, nên khung có test riêng |
+| Trang gọi thẳng, không qua khung | `test_every_page_is_in_the_frame` fail ở cả 6 trang | `AppTest.switch_page` đi qua entrypoint, trừ khi thư mục trang tên `pages/` |
+| Để trang trong `pages/`, khởi động lại server rồi mở thẳng URL | 5 trang con mất attribution; tắt DB thì hiện exception thô | Phải thử bằng server mới cho từng trang |
+| `own_goals_against` đọc phía mình (dữ liệu thật) | `assert_season_totals_balance` fail 17 dòng | Cột không ai so thì sai cũng không biết |
+| `set_piece_*_against` đọc phía mình; đảo xG sân nhà và sân khách (dữ liệu thật) | `assert_season_totals_balance` fail 20 dòng, mỗi lỗi một lần chạy | |
+| `starts` đếm mọi lần ra sân; `penalty_goals` đếm mọi bàn | `test_player_season_starts_and_penalty_goals` fail | |
+| Lật trái phải shot map | `test_shot_map_is_not_mirrored_and_keeps_its_proportions` fail | |
+| Chỉ lọc `full` ở cuối `mart_league_season` | Unit test lỗi "division by zero" | Lúc đầu unit test vẫn pass, vì `expect` không có cột `home_advantage` |
+| Xóa hết dòng của seed bảng chính thức | Test so sánh pass, `assert_official_table_is_complete` fail | |
 | Tắt DB khi mở dashboard | Cả 6 trang báo "Chạy `make up`" và vẫn có attribution | |
 | Overview khi chưa có lần load nào thành công | Trước khi sửa: trang văng lỗi. `/code-review` tìm ra, nay hiện "Chưa có" | Load fail vẫn giữ các trận đã nạp xong |
 

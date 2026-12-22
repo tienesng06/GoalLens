@@ -829,7 +829,7 @@ goallens/
 │   ├── streamlit_app.py
 │   ├── components/{common,pitch}.py
 │   ├── assets/                     # StatsBomb logo, supplied by the owner (§3.2)
-│   └── pages/
+│   └── views/                      # one file per page; not pages/, see streamlit_app.py
 ├── scripts/fetch_official_table.py # run by hand: official league table → dbt seed
 ├── data/landing/                   # git-ignored
 ├── models/                         # git-ignored artifacts
