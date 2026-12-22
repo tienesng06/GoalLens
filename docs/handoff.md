@@ -3,7 +3,7 @@
 Current state of the project for a new session. Rules for this file are in
 [CLAUDE.md](../CLAUDE.md#handoff-file).
 
-**Last updated:** 2026-12-22, M4 reviewed
+**Last updated:** 2026-12-22, M5 plan approved
 
 ## Milestones
 
@@ -14,11 +14,20 @@ Current state of the project for a new session. Rules for this file are in
 | M2 Staging and core | Done, reviewed | [02_staging_core.md](modules/02_staging_core.md), plan [plans/m2.md](plans/m2.md). `make lint test`: 72 tests. `make transform` on PL 2015/16: 145 pass, 1 warn (the off-pitch corner goal); 760/760 scores reconcile; PL `full` |
 | M3 Marts and dashboard v1 | Done, reviewed | [03_marts_dashboard.md](modules/03_marts_dashboard.md), plan [plans/m3.md](plans/m3.md). `make lint test`: 129 tests. `make transform` on PL 2015/16: 214 pass, 1 warn (the same off-pitch goal); 20/20 clubs match the official table |
 | M4 Features, models, scoring | Done, reviewed at fbcaaf9 | [04_features_model.md](modules/04_features_model.md), plan [plans/m4.md](plans/m4.md), [evaluation.md](../reports/evaluation.md). `make lint test`: 210 tests. `make pipeline` on PL 2015/16: transform 171 pass, 1 warn; 9,908 shots scored; marts 69 pass. `logreg-7a06c100e7bb` is active: test log loss 0.2807, baseline 0.3271, StatsBomb 0.2688 |
-| M5, M6 | Not started | SPEC §15 |
+| M5 Orchestration, leagues, scale | In progress | Plan [plans/m5.md](plans/m5.md) |
+| M6 | Not started | SPEC §15 |
 
 ## In progress
 
-Nothing. M5 needs the owner's go-ahead.
+M5, by the approved [plan](plans/m5.md). Order: A1–A5, B1, A6, B2, then report and wait for the
+owner before part C.
+
+| Task | State |
+|---|---|
+| A1 Plan saved | Done |
+| A2 `TRAIN_SCOPE` | Next |
+
+A6 waits for the owner to free disk space (about 25 GB needed).
 
 ## Known limits and open questions
 
@@ -48,7 +57,6 @@ Nothing. M5 needs the owner's go-ahead.
 - The scatter labels on League Analysis can overlap where clubs are close (Crystal Palace and
   Watford); the table below the charts has the values.
 - No loaded season is `single_club` or `sparse`: those paths are tested on synthetic data only.
-- One pipeline run across all Airflow tasks: to be decided in M5.
 
 ## Check the state
 
