@@ -226,6 +226,58 @@ def test_league_page_shows_the_table(full_season):
     assert table["Điểm"].tolist() == [4, 1]
 
 
+def test_league_page_says_how_ties_are_broken(full_season, engine):
+    assert "xét hiệu số, rồi số bàn thắng" in words(run_page("league_analysis.py").caption)
+    rule = text("UPDATE marts.mart_league_table SET tiebreak = :rule")
+    with engine.begin() as conn:
+        conn.execute(rule, {"rule": "head_to_head"})
+    try:
+        forget()
+        assert "trong các trận giữa các đội đó" in words(run_page("league_analysis.py").caption)
+    finally:
+        with engine.begin() as conn:
+            conn.execute(rule, {"rule": "goal_difference"})
+
+
+def test_pages_name_the_matches_the_source_lacks(full_season, engine):
+    names = ("club_analysis.py", "league_analysis.py")
+    for name in names:
+        assert "Nguồn dữ liệu thiếu" not in words(run_page(name).warning)
+    with engine.begin() as conn:
+        conn.exec_driver_sql(
+            "INSERT INTO marts.mart_missing_matches VALUES (2, 27, 'Away FC', 'Home FC', 1, 2)"
+        )
+    try:
+        forget()
+        for name in names:
+            assert "thiếu 1 trận của mùa này: Away FC 1–2 Home FC." in words(run_page(name).warning)
+    finally:
+        with engine.begin() as conn:
+            conn.execute(text("DELETE FROM marts.mart_missing_matches"))
+
+
+def test_league_page_compares_leagues_without_xg(full_season, engine):
+    assert "So sánh các giải" not in words(run_page("league_analysis.py").subheader)
+    with engine.begin() as conn:
+        conn.execute(
+            text(
+                "CREATE TEMP TABLE another ON COMMIT DROP AS SELECT * FROM marts.mart_league_season"
+            )
+        )
+        conn.execute(text("UPDATE another SET competition_id = 99, competition_name = 'Z League'"))
+        conn.execute(text("INSERT INTO marts.mart_league_season SELECT * FROM another"))
+    try:
+        forget()
+        app = run_page("league_analysis.py")
+    finally:
+        with engine.begin() as conn:
+            conn.execute(text("DELETE FROM marts.mart_league_season WHERE competition_id = 99"))
+    compared = app.dataframe[-1].value
+    assert compared["Giải"].tolist() == ["Premier League", "Z League"]
+    assert compared["Chuyển hóa (%)"].round(1).tolist() == [66.7, 66.7]
+    assert not [name for name in compared if "xg" in name.lower()]
+
+
 def test_overview_without_a_successful_load_or_a_recorded_build(built, engine):
     """A failed load keeps the files it finished, and dbt run by hand records no build."""
     with engine.begin() as conn:

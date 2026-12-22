@@ -201,6 +201,16 @@ models:
         description: >
           rank_xg_difference - rank. Positive: the club finished higher than its xG difference ranks.
 
+  - name: mart_missing_matches
+    description: >
+      Matches of a full season that the source lacks, from the seed missing_matches. Shown next to the
+      league table; no number includes them.
+    columns:
+      - name: home_team_name
+        data_tests: [not_null]
+      - name: away_team_name
+        data_tests: [not_null]
+
   - name: mart_league_season
     description: >
       League averages per full competition-season. coverage_class comes from

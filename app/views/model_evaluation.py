@@ -13,6 +13,7 @@ from components.common import (
     GREY,
     INK,
     ORANGE,
+    loaded_seasons,
     read,
     show_table,
     xg_label,
@@ -39,7 +40,7 @@ if not models["is_active"].any():
         "Chưa có mô hình nào được kích hoạt nên số liệu đang dùng xG StatsBomb. "
         "Kích hoạt: `uv run goallens model activate <version>`, rồi `make score marts`."
     )
-xg_note(source)
+xg_note(source, loaded_seasons())
 
 # In display order: jsonb does not keep the order of keys.
 NAMES = {

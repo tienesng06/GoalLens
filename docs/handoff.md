@@ -28,7 +28,8 @@ owner before part C.
 | A2 `TRAIN_SCOPE` | Done |
 | A3 Ranking rule per league | Done |
 | A4 Official tables and missing matches | Done |
-| A5 Dashboard for several leagues | Next |
+| A5 Dashboard for several leagues | Done |
+| B1 `shm_size`, Premier League snapshot, first measurement | Next |
 
 A6 waits for the owner to free disk space (about 25 GB needed).
 

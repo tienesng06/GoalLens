@@ -146,20 +146,52 @@ def xg_label(source: str | None) -> str:
     return f"xG (mô hình {source})"
 
 
-def xg_note(source: str | None) -> None:
-    """The limit of our own model's xG, for every page that compares goals with xG."""
-    if source not in (None, "statsbomb"):
-        st.caption(
-            "xG ở đây do mô hình GoalLens ước lượng. Mô hình đã học từ khoảng 70% số trận của mùa "
-            "huấn luyện, và các trận đó cũng nằm trong số liệu này, nên tổng xG gần tổng bàn thắng "
-            "không chứng minh mô hình tốt. Chất lượng đo trên các trận nó chưa thấy: xem trang "
-            "Model Evaluation."
+def _names(seasons: pd.DataFrame) -> list[str]:
+    return (seasons["competition_name"] + " " + seasons["season_name"]).tolist()
+
+
+def xg_note_text(learned: list[str], unseen: list[str]) -> str:
+    """The limit of our own xG for the seasons the model learned from, and for the others."""
+    parts = ["xG ở đây do mô hình GoalLens ước lượng."]
+    if learned:
+        parts.append(
+            f"Mô hình đã học từ khoảng 70% số trận của {', '.join(learned)}, và các trận đó cũng "
+            "nằm trong số liệu này, nên tổng xG gần tổng bàn thắng không chứng minh mô hình tốt. "
+            "Chất lượng đo trên các trận nó chưa thấy: xem trang Model Evaluation."
+        )
+    if unseen:
+        parts.append(
+            f"Mô hình chưa học trận nào của {', '.join(unseen)}, và chất lượng của nó ở đó chưa "
+            "được đo."
+        )
+    return " ".join(parts)
+
+
+def xg_note(source: str | None, seasons: pd.DataFrame) -> None:
+    """That limit, on every page that shows our xG next to goals. Compares the seasons shown with
+    the training scope of the model the marts use, which need not be the active one."""
+    if source in (None, "statsbomb"):
+        return
+    models = read(repository.models).set_index("model_version")
+    keys = seasons["competition_id"].astype(str) + ":" + seasons["season_id"].astype(str)
+    learned = keys.isin(models.loc[source, "training_scope"])
+    st.caption(xg_note_text(_names(seasons[learned]), _names(seasons[~learned])))
+
+
+def show_missing_matches(competition_id: int, season_id: int) -> None:
+    """Name the matches the source lacks, which explain a table unlike the official one."""
+    missing = read(repository.missing_matches, competition_id, season_id)
+    if not missing.empty:
+        games = [f"{m.home} {m.home_score}–{m.away_score} {m.away}" for m in missing.itertuples()]
+        st.warning(
+            f"Nguồn dữ liệu thiếu {len(games)} trận của mùa này: {'; '.join(games)}. Mọi số liệu ở "
+            "đây chỉ tính các trận đã nạp, nên điểm và thứ hạng có thể khác bảng chính thức."
         )
 
 
 def pick_season(seasons: pd.DataFrame) -> pd.Series:
     """The chosen row of a table with competition_name and season_name."""
-    labels = seasons["competition_name"] + " " + seasons["season_name"]
+    labels = dict(zip(seasons.index, _names(seasons), strict=True))
     chosen = st.selectbox("Mùa giải", seasons.index, format_func=labels.get)
     return seasons.loc[chosen]
 

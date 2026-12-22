@@ -163,6 +163,8 @@ def test_club_and_league_queries_in_a_full_season(full_season, engine):
     ]
     assert repository.league_table(engine, 11, 27).empty
     assert len(repository.league_seasons(engine)) == 1
+    # Full seasons come first, although La Liga is first by name.
+    assert repository.coverage(engine)["competition_name"].tolist() == ["Premier League", "La Liga"]
 
 
 def test_extract_and_load_need_neither_pandas_nor_scikit_learn():

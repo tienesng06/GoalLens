@@ -1,5 +1,6 @@
 """Match Explorer: one match's shots."""
 
+import pandas as pd
 import streamlit as st
 
 from components.common import (
@@ -9,6 +10,7 @@ from components.common import (
     read,
     show_table,
     xg_label,
+    xg_note,
 )
 from components.pitch import show_shot_map, show_shot_table
 from goallens.db import repository
@@ -56,6 +58,7 @@ st.caption(
     "Bảng tính cho cả trận, không theo bộ lọc. npxG là xG không tính penalty. Phản lưới "
     "không có xG."
 )
+xg_note(source, pd.DataFrame([season]))
 
 teams = [t for t in summary["team_name"] if team in (BOTH, t)]
 for column, name in zip(st.columns(2), teams, strict=False):

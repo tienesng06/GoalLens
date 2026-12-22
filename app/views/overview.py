@@ -29,7 +29,7 @@ if not active.empty:
         f"{results['statsbomb']['log_loss']:.3f} (thấp hơn là tốt hơn). Chi tiết ở trang "
         "Model Evaluation."
     )
-xg_note(source)
+xg_note(source, seasons)
 
 matches, goals = seasons["matches_loaded"].sum(), seasons["goals"].sum()
 columns = st.columns(5)

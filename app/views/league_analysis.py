@@ -10,12 +10,19 @@ from components.common import (
     INK,
     pick_season,
     read,
+    show_missing_matches,
     show_table,
     show_unavailable,
     xg_label,
     xg_note,
 )
 from goallens.db import repository
+
+TIEBREAKS = {
+    "goal_difference": "xét hiệu số, rồi số bàn thắng",
+    "head_to_head": "xét điểm rồi hiệu số trong các trận giữa các đội đó, rồi hiệu số chung, "
+    "rồi số bàn thắng",
+}
 
 st.title("League Analysis")
 seasons = read(repository.league_seasons)
@@ -25,9 +32,11 @@ if seasons.empty:
     st.stop()
 
 season = pick_season(seasons)
-table = read(repository.league_table, int(season.competition_id), int(season.season_id))
+keys = int(season.competition_id), int(season.season_id)
+table = read(repository.league_table, *keys)
 source = read(repository.xg_source)
 xg = xg_label(source)
+show_missing_matches(*keys)
 
 top = st.container(horizontal=True, gap="large")
 top.metric("Bàn mỗi trận", f"{season.goals_per_match:.2f}", width="content")
@@ -80,9 +89,10 @@ show_table(
 )
 st.caption(
     f"Nguồn: {xg}. Hạng xG: thứ hạng theo hiệu số xG. "
-    "Chênh hạng dương: đội đứng cao hơn hạng xG. Bằng điểm thì xét hiệu số, rồi số bàn thắng."
+    "Chênh hạng dương: đội đứng cao hơn hạng xG. "
+    f"Bằng điểm thì {TIEBREAKS[table['tiebreak'].iloc[0]]}."
 )
-xg_note(source)
+xg_note(source, pd.DataFrame([season]))
 
 names = [
     alt.Tooltip("team_name:N", title="Câu lạc bộ"),
@@ -162,4 +172,29 @@ st.caption(
     "Không tính phản lưới. Chênh lệch trong một mùa gồm cả dứt điểm, thủ môn và may rủi, không tự "
     "chứng minh đội mạnh hay may mắn."
 )
+
+if len(seasons) > 1:
+    st.subheader("So sánh các giải")
+    rates = ["conversion_rate", "home_win_rate", "draw_rate", "away_win_rate"]
+    show_table(
+        seasons.assign(**{rate: 100 * seasons[rate] for rate in rates}),
+        {
+            "competition_name": "Giải",
+            "season_name": "Mùa",
+            "matches": "Trận",
+            "goals": "Bàn",
+            "goals_per_match": "Bàn mỗi trận",
+            "shots_per_match": "Cú sút mỗi trận",
+            "conversion_rate": "Chuyển hóa (%)",
+            "home_win_rate": "Thắng nhà (%)",
+            "draw_rate": "Hòa (%)",
+            "away_win_rate": "Thắng khách (%)",
+            "home_advantage": "Lợi thế sân nhà (điểm/trận)",
+            "points_spread": "Cách biệt nhất – bét",
+        },
+    )
+    st.caption(
+        "Bàn gồm cả phản lưới; tỉ lệ chuyển hóa thì không. Bảng này không có xG: mô hình chưa được "
+        "kiểm trên mọi giải, nên chưa có cơ sở để so xG giữa các giải."
+    )
 show_unavailable(seasons)

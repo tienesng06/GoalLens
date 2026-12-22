@@ -9,6 +9,7 @@ from components.common import (
     GREY,
     pick_season,
     read,
+    show_missing_matches,
     show_table,
     show_unavailable,
     xg_label,
@@ -30,6 +31,7 @@ clubs = read(repository.clubs, *keys).set_index("team_id")
 team_id = int(st.selectbox("Câu lạc bộ", clubs.index, format_func=clubs["team_name"].get))
 club = clubs.loc[team_id]
 source = read(repository.xg_source)
+show_missing_matches(*keys)
 
 top = st.columns(4)
 top[0].metric("Điểm", club.points)
@@ -70,7 +72,7 @@ st.caption(
     "lượng cơ hội. Phòng ngự dương: thủng lưới nhiều hơn chất lượng cơ hội của đối thủ. Trong một "
     "mùa, chênh lệch này gồm cả dứt điểm, thủ môn và may rủi, không tự chứng minh điều gì."
 )
-xg_note(source)
+xg_note(source, pd.DataFrame([season]))
 
 st.subheader("Xu hướng: hiệu số xG trung bình 5 trận")
 trend = read(repository.club_trend, *keys, team_id)

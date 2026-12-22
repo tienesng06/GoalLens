@@ -16,6 +16,7 @@ from goallens.ml.train import _metrics, fit, predict
 from goallens.transform import run_marts
 from tests.integration.test_app import (
     PAGES,
+    forget,
     run_page,
     shown_names,
     use_test_database,  # noqa: F401  (fixture)
@@ -143,14 +144,24 @@ def test_every_page_names_the_model_once_the_marts_use_it(built, engine, setting
         write_predictions(conn, VERSION, A)
     assert run_marts(settings, engine) == 0
     request.getfixturevalue("full_season")  # the club and league pages need a full season
-    noted = {"overview.py", "player_analysis.py", "club_analysis.py", "league_analysis.py", PAGE}
     for name in PAGES:
         app = run_page(name)
         page = everything(app)
         assert "tạm thời" not in page, name
         assert "đang active là" not in page, name
-        assert (NOTE in page) == (name in noted), name
+        assert (NOTE in page) == (name != "data_quality.py"), name
     app = run_page("match_explorer.py")
     assert {f"xG (mô hình {VERSION})", "xG (StatsBomb)"} <= set(app.dataframe[0].value.columns)
     # One penalty in the fixtures, scored, given 0.75.
     assert "1 penalty nhận 0.8 xG và có 1 bàn" in words(run_page(PAGE).markdown)
+
+
+def test_pages_say_that_the_model_has_not_seen_a_league(built, engine):
+    """The fixture season is not in the training scope of the model the marts use."""
+    update(engine, "training_scope = CAST(:s AS jsonb)", s=json.dumps(["11:27"]))
+    forget()
+    for name in PAGES:
+        page = everything(run_page(name))
+        assert NOTE not in page, name
+        unseen = "chưa học trận nào của Premier League 2015/2016" in page
+        assert unseen == (name != "data_quality.py"), name

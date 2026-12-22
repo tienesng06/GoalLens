@@ -126,14 +126,31 @@ def schema_drift(engine: Engine) -> pd.DataFrame:
 
 
 def coverage(engine: Engine) -> pd.DataFrame:
+    """Every season, the full ones first: the first loaded one is what a page opens with."""
     return _read(
         engine,
         """
         SELECT competition_id, season_id, competition_name, season_name, coverage_class,
             matches_loaded, expected_matches, missing_matches, events, shots, shot_goals, own_goals,
             goals, goals_per_match, invalid_location_shots, invalid_location_events, shootout_shots
-        FROM marts.mart_coverage ORDER BY competition_name, season_name DESC
+        FROM marts.mart_coverage
+        ORDER BY coverage_class <> 'full', competition_name, season_name DESC
         """,
+    )
+
+
+def missing_matches(engine: Engine, competition_id: int, season_id: int) -> pd.DataFrame:
+    """The matches of a full season that the source lacks, with their official score."""
+    return _read(
+        engine,
+        """
+        SELECT home_team_name AS home, away_team_name AS away, home_score, away_score
+        FROM marts.mart_missing_matches
+        WHERE competition_id = :competition_id AND season_id = :season_id
+        ORDER BY home_team_name, away_team_name
+        """,
+        competition_id=competition_id,
+        season_id=season_id,
     )
 
 
@@ -280,7 +297,7 @@ def club_seasons(engine: Engine) -> pd.DataFrame:
         FROM marts.mart_coverage
         WHERE (competition_id, season_id) IN (
             SELECT competition_id, season_id FROM marts.mart_club_season
-        ) ORDER BY competition_name, season_name DESC
+        ) ORDER BY coverage_class <> 'full', competition_name, season_name DESC
         """,
     )
 

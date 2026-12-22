@@ -535,6 +535,7 @@ Geometric features (distance, angle) are **not** computed in SQL. They are compu
 | `mart_club_match_trend` | Per club × match in date order: xG for/against, cumulative points, rolling 5-match xG difference |
 | `mart_league_table` | Per `full` competition-season × club: rank by points, rank by xG difference, and the gap between them (`rank_gap`, positive: higher in the table than by xG difference) |
 | `mart_league_season` | Per `full` competition-season: goals, shots and xG per match, conversion rate, xG per shot, home advantage, points spread |
+| `mart_missing_matches` | The matches of a `full` season that the source lacks, for display only |
 | `mart_player_season` | Per player × team × competition-season: matches, minutes, shots, goals, xG, npxG, goals − xG, per-90 values, sample-size fields |
 
 Definitions:
@@ -802,7 +803,9 @@ Every page shows the StatsBomb attribution.
    home/away and set-piece splits, main shooters. Only clubs allowed by §3.5 are selectable.
 5. **League Analysis** — select a `full` competition-season. League table next to the xG-difference
    ranking, attack-vs-defence scatter (xG for vs xG against), over- and under-performance against
-   xG, league averages. From M5: side-by-side comparison of leagues. Incomplete competitions are
+   xG, league averages. Side-by-side comparison of the leagues on
+   real results only (goals, shots, conversion, home advantage, points spread): no xG, because the
+   model is measured on its own training season only and its error elsewhere is unknown. Incomplete competitions are
    listed as unavailable, with the reason.
 6. **Model Evaluation** — baseline vs model vs StatsBomb benchmark, reliability diagram, ROC curve,
    error analysis, training scope, split cutoffs, model version, use of the test set, and what the
@@ -823,8 +826,14 @@ and which kept, when the marts are older than core, when a successful load is ne
 build, and when the active model is not the one the marts use.
 
 The xG in use is named by one function from `xg_source`. While it comes from a GoalLens model, every
-page that compares goals with xG or ranks by it says that the model has seen about 70% of its training
-season, so a total close to the goals scored proves nothing.
+page that shows it next to goals says what the model knows of the seasons shown. A season in its
+training scope: the model has seen about 70% of it, so a total close to the goals scored proves nothing.
+Any other season: the model has seen none of it, and its quality there has not been measured. A reader
+can still add up goals and xG of such a league; that indirect look at clean test data is accepted, and
+no decision about a model may be based on it.
+
+Club and League Analysis name the matches the source lacks (`mart_missing_matches`). Season pickers list
+`full` seasons first.
 
 ---
 
@@ -997,9 +1006,14 @@ StatsBomb benchmark; results reproducible from documented commands.
 **Deliverables:** Airflow Compose profile and image; `goallens_pipeline` and `goallens_train` DAGs;
 scope extended to the other 2015/16 leagues; cross-league comparison on the League Analysis page; `fact_events` converted to an incremental model
 (`delete+insert` on `match_id`) if full rebuilds become slow, with before/after timings.
-**Acceptance:** DAGs pass integrity tests; adding a league is a configuration change only; a rerun
-at the same commit is a no-op; the Bundesliga is
-classified `single_club` and does not appear in league analysis.
+**Acceptance:** DAGs pass integrity tests; adding a league is a configuration change only (below); a
+rerun at the same commit is a no-op; the Bundesliga is classified `single_club` and does not appear in
+league analysis.
+
+*Configuration* means: `SCOPE`, which is in `.env` and so in no diff; seed rows (facts about a league:
+teams, matches, tiebreak, official table, missing matches); a regenerated `known_keys.json`; and the
+league's entry (revision, team names) in `scripts/fetch_official_table.py`. Adding a league changes no
+`.sql`, nothing in `app/` and no `.py` in `src/`.
 
 ### M6 — Delivery
 **Deliverables:** README (architecture diagram, setup, run, attribution, limitations), ADRs,

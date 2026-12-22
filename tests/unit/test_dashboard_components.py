@@ -3,7 +3,7 @@
 import pandas as pd
 import pytest
 
-from components.common import build_problems, xg_label
+from components.common import build_problems, xg_label, xg_note_text
 from components.pitch import GOAL, shot_map
 
 
@@ -44,6 +44,14 @@ def test_a_build_without_results_claims_nothing_about_tables():
 def test_xg_label_names_the_source():
     assert xg_label("statsbomb") == "xG (StatsBomb, tạm thời)"
     assert xg_label("logreg-1") == "xG (mô hình logreg-1)"
+
+
+def test_xg_note_tells_learned_seasons_from_the_others():
+    learned, unseen = "đã học từ khoảng 70% số trận của A", "chưa học trận nào của B, C"
+    both = xg_note_text(["A"], ["B", "C"])
+    assert learned in both and unseen in both
+    assert learned in xg_note_text(["A"], []) and "chưa học" not in xg_note_text(["A"], [])
+    assert unseen in xg_note_text([], ["B", "C"]) and "70%" not in xg_note_text([], ["B", "C"])
 
 
 SHOT = {
