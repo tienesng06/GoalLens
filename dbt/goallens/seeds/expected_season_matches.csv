@@ -1,6 +1,6 @@
 competition_id,season_id,teams,expected_matches,tiebreak
 2,27,20,380,goal_difference
-11,27,20,380,
-12,27,20,380,
-7,27,20,380,
+11,27,20,380,head_to_head
+12,27,20,380,head_to_head
+7,27,20,380,goal_difference
 9,27,18,306,

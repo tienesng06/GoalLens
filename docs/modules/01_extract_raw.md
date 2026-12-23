@@ -34,7 +34,7 @@ raw.competitions, raw.matches, raw.lineups, raw.events
 | `src/goallens/extract.py` | Đường dẫn landing, tải có retry, chọn trận cần tải |
 | `src/goallens/envelope.py` | Kiểm tra từng record: có id, đúng kiểu, không trùng |
 | `src/goallens/drift.py` | Liệt kê key path của JSON, so với danh sách đã biết |
-| `src/goallens/known_keys.json` | Danh sách key path sinh từ 380 trận PL 2015/16 |
+| `src/goallens/known_keys.json` | Danh sách key path; M1 sinh từ 380 trận PL 2015/16, M5 sinh lại từ 1.551 trận của 5 giải |
 | `src/goallens/load.py` | Advisory lock, sổ sách run, replace-by-match, đếm số liệu |
 | `src/goallens/cli.py` | Lệnh `goallens extract [--full]`, `load`, `known-keys` |
 | `tests/fixtures/statsbomb/` | 2 trận tổng hợp, có bàn thắng, penalty, luân lưu, phản lưới, tọa độ sai, key lạ |
@@ -97,7 +97,7 @@ pool chứ không kết thúc session PostgreSQL.
 - **Drift:** mỗi record được biến thành tập key path, ví dụ `shot.freeze_frame[].location`. Path
   không có trong danh sách thì ghi `new`. Path *bắt buộc* (có mặt trong mọi record khi dựng danh
   sách) mà vắng thì ghi `missing`.
-- Danh sách sinh từ cả 380 trận bằng `goallens known-keys`, mất 21 giây:
+- Danh sách ở M1 sinh từ cả 380 trận bằng `goallens known-keys`, mất 21 giây (M5 sinh lại từ 5 giải):
 
   | Entity | Bắt buộc | Tùy chọn |
   |---|---|---|

@@ -3,10 +3,12 @@
 A football data platform on PostgreSQL. It ingests StatsBomb open event data, models it into a
 tested warehouse, and uses that warehouse for an expected goals (xG) model and a dashboard.
 
-**Status:** Milestone 4 of 6. Premier League 2015/16 (380 matches, 1.31 M events, 9,908 shots) is
-loaded, modelled with dbt into tested staging, core and mart layers, scored by GoalLens' own xG
-model, and shown in a seven-page dashboard. The computed league table matches the official one. See
-[SPEC.md](SPEC.md) for the full design and roadmap.
+**Status:** Milestone 5 of 6 in progress. Five 2015/16 leagues (1,551 matches, 5.44 M events, 38,728
+shots) load from one setting, are modelled with dbt into tested staging, core and mart layers, scored
+by GoalLens' own xG model, and shown in a seven-page dashboard. The computed tables of the Premier
+League, La Liga and Serie A match the official ones, and so does Ligue 1 once the three matches the
+source lacks are added. The Bundesliga has one club's matches only. See [SPEC.md](SPEC.md) for the
+full design and roadmap.
 
 The model is a logistic regression, measured once on the last 57 matches of the season. It is clearly
 better than a constant goal rate and not as good as StatsBomb's own xG:
@@ -41,6 +43,9 @@ make test      # run all tests
 make extract   # download the files in SCOPE at the pinned commit (~1.1 GB, ~1.5 min)
 make load      # load them into the raw layer (~1.5 min the first time)
 ```
+
+`SCOPE` in `.env` is the Premier League by default. For all five leagues set
+`SCOPE=2:27,11:27,12:27,7:27,9:27`: 3.6 GB more to download, a 6.5 GB database, about 10 minutes.
 
 Both are incremental: a second run downloads and loads nothing. `uv run goallens extract --full`
 refetches every match after changing `STATSBOMB_COMMIT_SHA`. `uv run goallens known-keys` rebuilds

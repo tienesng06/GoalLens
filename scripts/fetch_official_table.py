@@ -27,6 +27,34 @@ class League(NamedTuple):
 
 LEAGUES = [
     League(2, 27, 1391275729, {"Bournemouth": "AFC Bournemouth"}),  # 2015-16 Premier League
+    League(  # 2015-16 La Liga
+        11,
+        27,
+        1391274440,
+        {
+            "Athletic Bilbao": "Athletic Club",
+            "Deportivo La Coruña": "RC Deportivo La Coruña",
+            "Levante": "Levante UD",
+        },
+    ),
+    League(  # 2015-16 Serie A
+        12,
+        27,
+        1391276415,
+        {"Internazionale": "Inter Milan", "Milan": "AC Milan", "Roma": "AS Roma"},
+    ),
+    League(  # 2015-16 Ligue 1
+        7,
+        27,
+        1391276413,
+        {
+            "Caen": "Stade Malherbe Caen",
+            "Marseille": "Olympique de Marseille",
+            "Monaco": "AS Monaco",
+            "Nice": "OGC Nice",
+            "Reims": "Stade de Reims",
+        },
+    ),
 ]
 URL = (
     "https://en.wikipedia.org/w/api.php?action=parse&oldid={}&prop=text&format=json&formatversion=2"

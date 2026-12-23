@@ -28,8 +28,8 @@ seeds:
           What separates clubs level on points. `goal_difference`: goal difference, goals scored.
           `head_to_head`: points, then goal difference, in the matches between those clubs; then as
           `goal_difference`. Empty until the league's rule has a source; a full season without it
-          fails assert_full_seasons_have_tiebreak. Premier League: the note under the table of the
-          page that official_league_tables cites.
+          fails assert_full_seasons_have_tiebreak. Source: the note under the table of each page that
+          official_league_tables cites. The Bundesliga is empty: only one club's matches are there.
         data_tests:
           - accepted_values:
               arguments:
@@ -41,10 +41,10 @@ seeds:
   - name: official_league_tables
     description: >
       Official final league tables, one for every full season, compared with mart_league_table by
-      assert_league_table_matches_official. Premier League 2015/16 comes from Wikipedia,
-      "2015–16 Premier League", revision 1391275729 (CC BY-SA 4.0), which cites the Premier League:
-      https://en.wikipedia.org/w/index.php?oldid=1391275729. Written by
-      scripts/fetch_official_table.py; do not edit by hand.
+      assert_league_table_matches_official. They come from Wikipedia (CC BY-SA 4.0), each page at one
+      revision, https://en.wikipedia.org/w/index.php?oldid=<revision>: "2015–16 Premier League"
+      1391275729, "2015–16 La Liga" 1391274440, "2015–16 Serie A" 1391276415, "2015–16 Ligue 1"
+      1391276413. Written by scripts/fetch_official_table.py; do not edit by hand.
     config:
       column_types: {rank: integer}
     columns:
@@ -59,7 +59,8 @@ seeds:
       Matches of a full season that the source does not have, with their official score. They explain
       why the computed table differs from the official one: assert_league_table_matches_official adds
       them before comparing. They never enter a mart's numbers. The scores come from the results grid
-      of the page that official_league_tables cites.
+      of the page that official_league_tables cites. Ligue 1 2015/16: Troyes 2–4 Bordeaux,
+      Saint-Étienne 0–2 Paris Saint-Germain, Bastia 1–2 Gazélec Ajaccio.
     config:
       column_types:
         competition_id: integer
