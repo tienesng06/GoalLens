@@ -3,7 +3,7 @@
 Current state of the project for a new session. Rules for this file are in
 [CLAUDE.md](../CLAUDE.md#handoff-file).
 
-**Last updated:** 2026-12-23, M5 finished and approved
+**Last updated:** 2026-12-23, M6 plan written, waiting for review
 
 ## Milestones
 
@@ -15,11 +15,13 @@ Current state of the project for a new session. Rules for this file are in
 | M3 Marts and dashboard v1 | Done, reviewed | [03_marts_dashboard.md](modules/03_marts_dashboard.md), plan [plans/m3.md](plans/m3.md). `make lint test`: 129 tests. `make transform` on PL 2015/16: 214 pass, 1 warn (the same off-pitch goal); 20/20 clubs match the official table |
 | M4 Features, models, scoring | Done, reviewed at fbcaaf9 | [04_features_model.md](modules/04_features_model.md), plan [plans/m4.md](plans/m4.md), [evaluation.md](../reports/evaluation.md). `make lint test`: 210 tests. `make pipeline` on PL 2015/16: transform 171 pass, 1 warn; 9,908 shots scored; marts 69 pass. `logreg-7a06c100e7bb` is active: test log loss 0.2807, baseline 0.3271, StatsBomb 0.2688 |
 | M5 Orchestration, leagues, scale | Done, reviewed and approved at `2e8bfea` | [05_airflow_leagues.md](modules/05_airflow_leagues.md), plan [plans/m5.md](plans/m5.md). `make lint test`: 248 tests; `make test-dags`: 4. Five leagues: transform 178 pass, 2 warn; marts 73 pass. Every table has the same checksum after `make pipeline` and after the DAG. No incremental model: `fact_events` takes 23–37 s, the threshold was 60 s |
-| M6 | Not started | SPEC §15 |
+| M6 Delivery | Planned, not approved | plan [plans/m6.md](plans/m6.md), SPEC §15 |
 
 ## In progress
 
-Nothing. M6 starts with the owner's go-ahead, in a new conversation.
+M6, [plan](plans/m6.md): the reviewer reads it, then the owner approves it. No code before that. The owner
+must also answer its section 8; the GoalLens logo files received do not match their description (the white
+one has no transparent background).
 
 ## Data on the main database
 
@@ -55,8 +57,8 @@ because it counts distinct wrong values. Both are in `core.flagged_events`.
   `dbt/goallens/target/`; the reviewer uses its own clone.
 - `assert_full_teams_play_eleven_times_duration` covers 599 of 760 team-matches. The 161 with a
   dismissal or a Player Off rely on the other minutes tests and the hand calculations.
-- SPEC §3.2 is not met until the owner supplies the StatsBomb logo (the media pack cannot be
-  downloaded by script). Do not take it from anywhere else.
+- SPEC §3.2 is not met until README and dashboard show the StatsBomb logo. The owner agreed to take
+  it from the official repository at the pinned commit (M6 plan, A2).
 - The dashboard warns that a transform is due after every successful load that is newer than the
   build, even one that loaded nothing new.
 - The scatter labels on League Analysis can overlap where clubs are close (most of the
