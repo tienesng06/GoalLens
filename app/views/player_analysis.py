@@ -25,19 +25,20 @@ if season.coverage_class != "full":
 if season.coverage_class == "sparse":
     st.info("Quá ít trận để tính số liệu mùa và per 90. Chỉ có shot map.")
 else:
-    top = st.columns(4)
-    top[0].metric("Số phút", f"{player.minutes_played:,.0f}", help="Tính cả bù giờ.")
-    top[1].metric("Cú sút", player.shots)
-    top[2].metric("Trận (đá chính)", f"{player.appearances} ({player.starts})")
-    top[3].metric("Bàn (không tính penalty)", f"{player.goals} ({player.np_goals})")
+    # Each box is as wide as its text, so the long name of the xG is not cut off.
+    top = st.container(horizontal=True, gap="large")
+    top.metric("Số phút", f"{player.minutes_played:,.0f}", help="Tính cả bù giờ.", width="content")
+    top.metric("Cú sút", player.shots, width="content")
+    top.metric("Trận (đá chính)", f"{player.appearances} ({player.starts})", width="content")
+    top.metric("Bàn (không tính penalty)", f"{player.goals} ({player.np_goals})", width="content")
     if player.small_sample:
         st.warning("Mẫu nhỏ: quá ít phút. Các chỉ số per 90 dao động mạnh, không nên so sánh.")
 
-    bottom = st.columns(4)
-    bottom[0].metric(xg, f"{player.xg:.2f}")
-    bottom[1].metric("npxG", f"{player.npxg:.2f}", help="xG không tính penalty.")
-    bottom[2].metric("Bàn − xG", f"{player.goals_minus_xg:+.2f}")
-    bottom[3].metric("Bàn − xG, không penalty", f"{player.np_goals_minus_npxg:+.2f}")
+    bottom = st.container(horizontal=True, gap="large")
+    bottom.metric(xg, f"{player.xg:.2f}", width="content")
+    bottom.metric("npxG", f"{player.npxg:.2f}", help="xG không tính penalty.", width="content")
+    bottom.metric("Bàn − xG", f"{player.goals_minus_xg:+.2f}", width="content")
+    bottom.metric("Bàn − xG, không penalty", f"{player.np_goals_minus_npxg:+.2f}", width="content")
     st.caption("Bàn − xG trong một mùa phần lớn là may rủi, không chứng minh khả năng dứt điểm.")
     xg_note(source, pd.DataFrame([season]))
 

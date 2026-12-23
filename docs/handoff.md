@@ -73,7 +73,7 @@ say so.
 - The scatter labels on League Analysis can overlap where clubs are close (most of the
   middle of Ligue 1); the table below the charts has the values.
 - No loaded season is `sparse`: that path is tested on synthetic data only.
-- On Player Analysis at 1280 px the label "xG (mô hình …)" is cut off.
+- The season pickers open on La Liga: full seasons come first, then by name.
 
 ## Check the state
 
