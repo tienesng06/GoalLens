@@ -435,8 +435,9 @@ schema YAML, which are the source of truth.
   when dbt wrote no results. `run_id` is the load whose raw data the build read: the latest load for
   `core`, the latest core build's `run_id` for `marts`.
 
-`pipeline_runs` rows are written by `goallens load`; extract writes none (whether one Airflow run
-should span extract and load is decided in M5).
+`pipeline_runs` rows are written by `goallens load`; extract writes none. One Airflow run is one row,
+with `trigger = 'airflow'` (`goallens load --trigger airflow`); a run whose extract failed is visible in
+Airflow only.
 
 ### 7.2 `raw` (Alembic; written by the loader)
 

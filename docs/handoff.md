@@ -33,7 +33,11 @@ owner before part C.
 | Review of `85490d9` | Fixed in `c83ff04`, `17986af`; approved |
 | A6 Load the other leagues | Done, configuration only. `make transform`: 178 pass, 2 warn; `make marts`: 73 pass; 245 tests |
 | B2 Second measurement | Done: no incremental model ([plan](plans/m5.md), section 3) |
-| C1–C4 Airflow | Wait for the owner |
+| Penalty text and xG label | Done: `56259a3`, `e4ab54f` |
+| C1 `load --trigger` | Done |
+| C2 Image, Compose, Make | Next |
+| C3 DAGs, tests, CI | |
+| C4 Acceptance, planted errors, documents | |
 
 Loaded on the main database: Premier League, La Liga, Serie A (380 matches each) and Ligue 1 (377) are
 `full`; the Bundesliga (34) is `single_club`. 5,436,699 events, 38,728 shots, database 6.5 GB, `data/`

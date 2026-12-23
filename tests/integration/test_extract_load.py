@@ -428,3 +428,12 @@ def test_cli_reports_a_database_error_during_copy(clean_db, settings, root, monk
     monkeypatch.setattr(cli, "get_settings", lambda: settings)
     monkeypatch.setattr(cli, "make_engine", lambda: clean_db)
     assert cli.main(["load"]) == 1
+
+
+def test_cli_records_what_started_the_load(clean_db, settings, root, monkeypatch):
+    monkeypatch.setattr(cli, "get_settings", lambda: settings)
+    monkeypatch.setattr(cli, "make_engine", lambda: clean_db)
+    assert cli.main(["load"]) == 0
+    assert cli.main(["load", "--trigger", "airflow"]) == 0
+    triggers = rows(clean_db, "SELECT trigger FROM meta.pipeline_runs ORDER BY started_at")
+    assert triggers == [("cli",), ("airflow",)]

@@ -64,7 +64,13 @@ def main(argv: list[str] | None = None) -> int:
         help="fetch events and lineups of every match, even if its record is unchanged "
         "(use after changing the pinned commit)",
     )
-    commands.add_parser("load", help="load landed files into the raw layer")
+    load = commands.add_parser("load", help="load landed files into the raw layer")
+    load.add_argument(
+        "--trigger",
+        choices=("cli", "airflow"),
+        default="cli",
+        help="what started the run, for meta.pipeline_runs",
+    )
     commands.add_parser(
         "transform", help="build and test staging, core and features; record results"
     )
@@ -105,7 +111,7 @@ def main(argv: list[str] | None = None) -> int:
         if args.command in ("score", "train", "model"):
             _run_model_command(args, settings, engine)
             return 0
-        result = run_load(settings, engine)
+        result = run_load(settings, engine, args.trigger)
     except (ExtractError, LoadError, ModelError, TransformError) as error:
         logger.error("%s", error)
         return 1
