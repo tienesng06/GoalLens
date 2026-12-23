@@ -22,7 +22,8 @@ airflow-up: .env ## Build the image from the last commit and start Airflow on ht
 		grep -q "^$$name=." .env || printf '\n%s=%s\n' $$name $$(openssl rand -hex 32) >> .env; \
 	done
 	@git diff --quiet HEAD || echo "Uncommitted changes are not in the image."
-	git archive HEAD | docker build --tag goallens-airflow \
+	@# git archive makes files writable by their group by default, and tasks run in the root group.
+	git -c tar.umask=0022 archive HEAD | docker build --tag goallens-airflow \
 		--label goallens.commit=$$(git rev-parse HEAD) --file docker/airflow/Dockerfile -
 	mkdir -p data models
 	docker compose --profile airflow up --detach --wait

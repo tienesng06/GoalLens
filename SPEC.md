@@ -629,7 +629,8 @@ build passed.
   task is deferred. The page is on localhost:8081 only.
 - `make airflow-up` builds the image from `git archive HEAD` every time, so it runs committed code and
   cannot contain `.env`, `data/` or `models/`; the last two are mounted. It writes the secrets Airflow
-  needs to `.env` when they are missing. The code in the image belongs to root.
+  needs to `.env` when they are missing. The code in the image belongs to root and only root
+  can write to it: a task can write `data/`, `models/` and dbt's `target/` and `logs/`.
 
 ### 9.2 DAG `goallens_pipeline`
 
