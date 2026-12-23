@@ -20,7 +20,7 @@ models:
       Every time a player came on (Starting XI at 0, substitution replacement, Player On) or
       went off (substituted, Player Off, Red Card or Second Yellow while on the pitch), in
       seconds since kick-off. Event times past a period's end are clamped to it. At equal times
-      "off" sorts before "on". Positions and the minute field are not used (see
+      a player's changes keep the order of the events. Positions and the minute field are not used (see
       docs/modules/02_staging_core.md).
     data_tests:
       - unique:
@@ -323,3 +323,40 @@ unit_tests:
         - {season_id: 4, matches_loaded: 6, coverage_class: full}
         - {season_id: 5, matches_loaded: 6, coverage_class: sparse}
         - {season_id: 6, matches_loaded: 0, coverage_class: not_loaded}
+
+  - name: pitch_changes_at_the_same_time_keep_the_order_of_events
+    description: >
+      Match 3825739, player 6399: "Player On" comes after "Half End", so it is clamped to the moment
+      of the substitution at the start of the second half. Player 7 is the same, with a card on the
+      bench later, which must not count as leaving the pitch again.
+    model: int_pitch_changes
+    given:
+      - input: ref('int_match_periods')
+        rows:
+          - {match_id: 1, period: 1, start_seconds: 0, duration_seconds: 2760.592}
+          - {match_id: 1, period: 2, start_seconds: 2760.592, duration_seconds: 2822.676}
+      - input: ref('stg_starting_xi')
+        rows:
+          - {match_id: 1, event_index: 1, team_id: 220, player_id: 6399}
+          - {match_id: 1, event_index: 1, team_id: 220, player_id: 7}
+      - input: ref('stg_events')
+        rows:
+          - {match_id: 1, event_index: 1786, period: 1, period_seconds: 2675.242, team_id: 220, player_id: 6399, type_name: Player Off}
+          - {match_id: 1, event_index: 1787, period: 1, period_seconds: 2675.242, team_id: 220, player_id: 7, type_name: Player Off}
+          - {match_id: 1, event_index: 1869, period: 1, period_seconds: 2761.103, team_id: 220, player_id: 6399, type_name: Player On}
+          - {match_id: 1, event_index: 1870, period: 1, period_seconds: 2761.103, team_id: 220, player_id: 7, type_name: Player On}
+          - {match_id: 1, event_index: 1873, period: 2, period_seconds: 0, team_id: 220, player_id: 6399, type_name: Substitution, replacement_player_id: 3990}
+          - {match_id: 1, event_index: 1874, period: 2, period_seconds: 0, team_id: 220, player_id: 7, type_name: Substitution, replacement_player_id: 8}
+          - {match_id: 1, event_index: 1900, period: 2, period_seconds: 60, team_id: 220, player_id: 7, type_name: Bad Behaviour, card_name: Red Card}
+    expect:
+      rows:
+        - {player_id: 6399, seq: 1, change: 'on', event_index: 1}
+        - {player_id: 6399, seq: 2, change: 'off', event_index: 1786}
+        - {player_id: 6399, seq: 3, change: 'on', event_index: 1869}
+        - {player_id: 6399, seq: 4, change: 'off', event_index: 1873}
+        - {player_id: 3990, seq: 1, change: 'on', event_index: 1873}
+        - {player_id: 7, seq: 1, change: 'on', event_index: 1}
+        - {player_id: 7, seq: 2, change: 'off', event_index: 1787}
+        - {player_id: 7, seq: 3, change: 'on', event_index: 1870}
+        - {player_id: 7, seq: 4, change: 'off', event_index: 1874}
+        - {player_id: 8, seq: 1, change: 'on', event_index: 1874}

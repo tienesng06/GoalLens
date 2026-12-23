@@ -1,5 +1,5 @@
 -- minutes_played check (a): a team never has more than 11 players on the pitch. Changes at the
--- same time count "off" before "on", as in int_pitch_changes.
+-- same time count "off" before "on": in a substitution the two players change at the same moment.
 with running as (
     select match_id, team_id, match_seconds,
         sum(case when change = 'on' then 1 else -1 end) over (

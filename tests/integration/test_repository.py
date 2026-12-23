@@ -93,7 +93,7 @@ def test_season_queries_offer_only_what_the_marts_hold(built, engine):
 def test_latest_build_has_every_result(built, engine):
     build = repository.latest_build(engine)
     kinds = build["resource_type"].value_counts()
-    assert kinds["test"] > 150 and kinds["unit_test"] == 9
+    assert kinds["test"] > 150 and kinds["unit_test"] == 10
     tests = build[build["resource_type"] == "test"]
     assert "assert_score_reconciles" in tests.loc[tests["model"].isna(), "node_name"].tolist()
 

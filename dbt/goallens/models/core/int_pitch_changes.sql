@@ -37,7 +37,7 @@ moves as (
 ),
 
 -- A card ends a player's time only if the player was on the pitch: their latest move at or
--- before the card (an "on" wins a tie) is "on". A dismissal is final: only the first card counts.
+-- before the card is "on". A dismissal is final: only the first card counts.
 sent_off as (
     select distinct on (c.match_id, c.player_id)
         c.match_id, c.event_index, c.team_id, c.player_id, c.match_seconds,
@@ -48,7 +48,7 @@ sent_off as (
             select m.change from moves as m
             where m.match_id = c.match_id and m.player_id = c.player_id
                 and m.match_seconds <= c.match_seconds
-            order by m.match_seconds desc, m.change = 'on' desc
+            order by m.match_seconds desc, m.event_index desc
             limit 1
         ) = 'on'
     order by c.match_id, c.player_id, c.match_seconds
@@ -64,10 +64,10 @@ select
     match_id,
     team_id,
     player_id,
-    -- At equal times "off" sorts before "on", so a substitution never shows 12 on the pitch.
+    -- Clamping can give two events the same time; event_index keeps the order they happened in.
     row_number() over (
         partition by match_id, player_id
-        order by match_seconds, change = 'on', event_index
+        order by match_seconds, event_index
     ) as seq,
     match_seconds,
     change,

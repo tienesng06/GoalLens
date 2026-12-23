@@ -100,8 +100,15 @@ Cách tính:
    - Rời sân: người bị thay ra, `Player Off`, Red Card hoặc Second Yellow (từ `foul_committed`
      hoặc `bad_behaviour`), nhưng thẻ chỉ tính **nếu cầu thủ đang ở trên sân**. Mốc gần nhất trước
      thẻ phải là "vào". Bị đuổi là vĩnh viễn, nên chỉ thẻ đầu tiên có tác dụng.
-   - Hai mốc cùng thời điểm thì "rời" xếp trước "vào", để một lần thay người không bao giờ cho
-     thấy 12 người trên sân.
+   - Hai mốc cùng thời điểm của một cầu thủ xếp theo `event_index`, tức đúng thứ tự xảy ra. Luật
+     "rời trước vào" chỉ dùng khi đếm cả đội trong `assert_max_eleven_on_pitch`, để một lần thay
+     người không bao giờ cho thấy 12 người trên sân.
+   - **Lỗi do dữ liệu mới làm lộ (M5).** Bản đầu dùng "rời trước vào" cho cả từng cầu thủ. Premier
+     League không có ca nào hai mốc trùng thời điểm nên không test nào thấy. La Liga có trận 3825739:
+     Bale vào lại sân 0,5 giây sau `Half End` hiệp 1 nên mốc đó bị kẹp về cuối hiệp, trùng với lúc bị
+     thay ra đầu hiệp 2. Hai mốc bị đảo, số phút thành 137,64 thay vì 44,59. Test xen kẽ vào/rời bắt
+     được và chặn các bảng phía sau. Vì vậy "thêm giải chỉ cần cấu hình" không đạt ngay lần đầu: phải
+     sửa một file `.sql` trước.
 3. `fact_player_appearances`: phút = (Σ thời điểm rời − Σ thời điểm vào, cộng thời lượng trận nếu
    mốc cuối là "vào") / 60, làm tròn 2 chữ số. Không có mốc nào thì 0.
 
