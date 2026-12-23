@@ -1,8 +1,11 @@
 """Light and dark: the chart colours of each theme, and keeping them in step with the browser."""
 
 from dataclasses import dataclass
+from pathlib import Path
 
 import streamlit as st
+
+ASSETS = Path(__file__).parents[1] / "assets"
 
 
 @dataclass(frozen=True)
@@ -55,6 +58,11 @@ def current_theme() -> str:
 
 def colours() -> Palette:
     return PALETTES[current_theme()]
+
+
+def logo_path(theme: str) -> Path:
+    """The GoalLens logo for this theme: dark ink on light, white ink on dark."""
+    return ASSETS / f"goallens_logo_{theme}.png"
 
 
 def follow_theme() -> None:

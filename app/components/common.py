@@ -9,7 +9,7 @@ from psycopg.errors import UndefinedTable
 from sqlalchemy import Engine
 from sqlalchemy.exc import OperationalError, ProgrammingError
 
-from components.theme import follow_theme
+from components.theme import current_theme, follow_theme, logo_path
 from goallens.db import repository
 from goallens.db.engine import make_engine
 
@@ -117,6 +117,7 @@ def _warnings() -> None:
 def page_frame(run: Callable[[], None]) -> None:
     """Show the attribution and warnings, then the page; turn database errors into advice."""
     follow_theme()
+    st.logo(str(logo_path(current_theme())), size=52)
     _attribution()
     try:
         _warnings()

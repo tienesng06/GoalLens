@@ -5,6 +5,7 @@ from types import SimpleNamespace
 
 import pandas as pd
 import pytest
+from PIL import Image
 
 from components import theme
 from components.common import LOGO, build_problems, xg_label, xg_note_text
@@ -104,6 +105,18 @@ def test_the_palette_follows_the_browser(monkeypatch, told, used):
     assert theme.current_theme() == used
     assert theme.colours() is theme.PALETTES[used]
     assert contrast(theme.PALETTES["dark"].surface, "#000000") < 2  # the dark one is dark
+
+
+def test_the_goallens_logo_contrasts_with_its_theme():
+    """Dark ink on light, white ink on dark: swapped files would be nearly invisible."""
+
+    def brightness(name):
+        image = Image.open(theme.logo_path(name)).convert("RGBA")
+        assert image.getpixel((0, 0))[3] == 0  # no background of its own
+        solid = [sum(p[:3]) / 3 for p in image.get_flattened_data() if p[3] > 200]
+        return sum(solid) / len(solid)
+
+    assert brightness("light") < 100 < 150 < brightness("dark")
 
 
 def test_shot_map_leaves_out_invalid_locations_and_fits_long_shots():

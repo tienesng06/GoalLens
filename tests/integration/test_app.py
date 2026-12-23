@@ -5,6 +5,7 @@ st.navigation because the page files are not in a folder named pages/ (see app/s
 The frame's messages are also tested on a small page of their own.
 """
 
+import json
 import re
 from dataclasses import astuple
 from pathlib import Path
@@ -87,6 +88,33 @@ def everything(app) -> str:
     return "\n".join(parts)
 
 
+COLOUR_KEYS = {
+    "color",
+    "fill",
+    "stroke",
+    "symbolFillColor",
+    "symbolStrokeColor",
+    "labelColor",
+    "titleColor",
+}
+
+
+def chart_colours(node) -> set[str]:
+    """Every colour written in a Vega-Lite spec: on marks, in legends and in colour scales."""
+    if isinstance(node, list):
+        return set().union(*map(chart_colours, node))
+    if not isinstance(node, dict):
+        return set()
+    found = set().union(*map(chart_colours, node.values()))
+    for key in COLOUR_KEYS & node.keys():
+        value = node[key]
+        if isinstance(value, str):
+            found.add(value)
+        elif isinstance(value, dict):  # an encoding
+            found.update((value.get("scale") or {}).get("range", []))
+    return found
+
+
 def assert_only_the_theme_changes(name) -> int:
     """Same words and numbers in both themes, each chart in its own colours. Returns the charts."""
     light, dark = run_page(name, "light"), run_page(name, "dark")
@@ -94,9 +122,11 @@ def assert_only_the_theme_changes(name) -> int:
     assert [m.value for m in light.metric] == [m.value for m in dark.metric]
     assert [d.value.to_csv() for d in light.dataframe] == [d.value.to_csv() for d in dark.dataframe]
     charts = [[c.proto.spec for c in app.get("vega_lite_chart")] for app in (light, dark)]
+    for theme, specs in zip(("light", "dark"), charts, strict=True):
+        for spec in specs:
+            used = chart_colours(json.loads(spec))
+            assert used and used <= {*astuple(PALETTES[theme]), "transparent"}
     for old, new in zip(astuple(PALETTES["light"]), astuple(PALETTES["dark"]), strict=True):
-        assert not [spec for spec in charts[0] if new in spec]
-        assert not [spec for spec in charts[1] if old in spec]
         charts[0] = [spec.replace(old, new) for spec in charts[0]]
     assert charts[0] == charts[1]
     return len(charts[0])
@@ -151,16 +181,23 @@ def test_frame_warns_about_a_load_newer_than_the_build(built, engine, undo_resul
 
 @pytest.mark.parametrize("name", PAGES)
 def test_every_page_is_in_the_frame(built, monkeypatch, name):
+    logos = []
+    monkeypatch.setattr(st, "logo", lambda image, **_: logos.append(Path(image).name))
     title = "GoalLens" if name == "overview.py" else name[:-3].replace("_", " ").title()
     app = run_page(name)
     assert app.title[0].value == title
     assert "StatsBomb Open Data" in words(app.sidebar.markdown)
     assert app.sidebar.get("image") and not app.sidebar.warning
+    assert app.get("bidi_component")  # follow_theme; its JavaScript does not run here
+    assert set(logos) == {"goallens_logo_light.png"}
     monkeypatch.setenv("POSTGRES_PORT", "1")
     forget()
-    app = run_page(name)
+    logos.clear()
+    app = run_page(name, "dark")
     assert "make up" in words(app.error)
     assert "StatsBomb Open Data" in words(app.sidebar.markdown)
+    assert app.get("bidi_component")
+    assert set(logos) == {"goallens_logo_dark.png"}
 
 
 # Pages, sparse season

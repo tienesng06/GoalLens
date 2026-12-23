@@ -3,7 +3,7 @@
 Current state of the project for a new session. Rules for this file are in
 [CLAUDE.md](../CLAUDE.md#handoff-file).
 
-**Last updated:** 2026-12-23, M6 part A waiting for review
+**Last updated:** 2026-12-23, M6 part B in progress
 
 ## Milestones
 
@@ -20,14 +20,14 @@ Current state of the project for a new session. Rules for this file are in
 ## In progress
 
 M6, [plan](plans/m6.md), approved. Three parts, each reviewed before the next: **A** dashboard, **B**
-documents, **C** clean machine and security. Next step: the review of
-part A, then B1.
+documents, **C** clean machine and security. Part B is being
+written.
 
-- Done in part A: the StatsBomb logo, the dark theme (`app/components/theme.py`), the DAG assertion.
-  `make lint` and all 263 tests pass, `make test-dags`: 4. In Chrome, 7 pages × 2 themes × 390, 1280 and
+- Done in part A: both logos, the dark theme (`app/components/theme.py`), the DAG assertion.
+  `make lint` and all 264 tests pass, `make test-dags`: 4. In Chrome, 7 pages × 2 themes × 390, 1280 and
   1920 px: no error, no sideways scroll; one rerun per theme change, none when idle.
-- Open: the GoalLens logo. Its background is removed and `st.logo` is written, but neither is committed:
-  the owner sees the logo first.
+- The GoalLens logo is approved and shown on every page. The reviewer found no dashboard error at `5cfd354`;
+  what was added after it is reviewed together with part B.
 
 ## Data on the main database
 
@@ -64,9 +64,11 @@ because it counts distinct wrong values. Both are in `core.flagged_events`.
 - `assert_full_teams_play_eleven_times_duration` covers 599 of 760 team-matches. The 161 with a
   dismissal or a Player Off rely on the other minutes tests and the hand calculations.
 - SPEC §3.2 is not met until the README shows the StatsBomb logo too (M6 plan, B1).
-- `follow_theme` is JavaScript, and no automatic test runs it: CI only checks that both themes give the
-  same numbers. After changing it or upgrading Streamlit, switch the theme in a browser and check that
+- `follow_theme` is JavaScript, and no automatic test runs it. CI checks that every page mounts it,
+  that both themes give the same numbers, and that charts use only their theme's colours. After changing it or upgrading Streamlit, switch the theme in a browser and check that
   the charts follow and that the page does not keep rerunning.
+- Streamlit remembers a theme chosen in the menu per page address, so opening another page by its address
+  follows the system again.
 - The dashboard warns that a transform is due after every successful load that is newer than the
   build, even one that loaded nothing new.
 - The scatter labels on League Analysis can overlap where clubs are close (most of the
