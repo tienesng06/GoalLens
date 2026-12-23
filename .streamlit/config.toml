@@ -1,8 +1,7 @@
-[theme]
-base = "light"  # chart colours are checked against this surface only
-
+# No theme here: the dashboard follows the system, and the reader can choose in the menu.
+# app/components/theme.py holds the chart colours of both.
 [server]
-address = "127.0.0.1"  # this machine only; M7 decides how it is published
+address = "127.0.0.1"  # this machine only; publishing it is future work (SPEC §17)
 
 [browser]
 gatherUsageStats = false

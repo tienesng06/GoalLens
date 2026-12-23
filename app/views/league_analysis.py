@@ -5,9 +5,6 @@ import pandas as pd
 import streamlit as st
 
 from components.common import (
-    BLUE,
-    GREY,
-    INK,
     pick_season,
     read,
     show_missing_matches,
@@ -16,6 +13,7 @@ from components.common import (
     xg_label,
     xg_note,
 )
+from components.theme import colours
 from goallens.db import repository
 
 TIEBREAKS = {
@@ -25,6 +23,7 @@ TIEBREAKS = {
 }
 
 st.title("League Analysis")
+palette = colours()
 seasons = read(repository.league_seasons)
 if seasons.empty:
     st.info("Chưa có mùa nào đủ trận để phân tích giải đấu.")
@@ -111,13 +110,15 @@ points = alt.Chart(table).encode(
     tooltip=names,
 )
 means = pd.DataFrame({"xg_for": [table["xg_for"].mean()], "xg_against": [table.xg_against.mean()]})
-rule = alt.Chart(means).mark_rule(color=GREY, strokeWidth=1.5, strokeDash=[6, 4])
+rule = alt.Chart(means).mark_rule(color=palette.grey, strokeWidth=1.5, strokeDash=[6, 4])
 st.altair_chart(
     (
         rule.encode(x="xg_for:Q")
         + rule.encode(y="xg_against:Q")
-        + points.mark_circle(color=BLUE, size=90, opacity=1)
-        + points.mark_text(align="left", dx=8, color=INK, fontSize=11).encode(text="team_name:N")
+        + points.mark_circle(color=palette.blue, size=90, opacity=1)
+        + points.mark_text(align="left", dx=8, color=palette.ink, fontSize=11).encode(
+            text="team_name:N"
+        )
     ).properties(height=520),
     width="stretch",
 )
@@ -132,7 +133,7 @@ st.subheader("Bàn thực tế so với xG")
 def gap_chart(column: str, title: str) -> alt.Chart:
     return (
         alt.Chart(table)
-        .mark_bar(color=BLUE, height={"band": 0.65}, cornerRadiusEnd=4)
+        .mark_bar(color=palette.blue, height={"band": 0.65}, cornerRadiusEnd=4)
         .encode(
             alt.X(f"{column}:Q", title=title),
             alt.Y(

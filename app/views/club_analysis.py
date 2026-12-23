@@ -5,8 +5,6 @@ import pandas as pd
 import streamlit as st
 
 from components.common import (
-    BLUE,
-    GREY,
     pick_season,
     read,
     show_missing_matches,
@@ -16,6 +14,7 @@ from components.common import (
     xg_note,
 )
 from components.pitch import SITUATION_NOTE, show_shot_map
+from components.theme import colours
 from goallens.db import repository
 
 st.title("Club Analysis")
@@ -91,8 +90,10 @@ base = alt.Chart(trend.dropna(subset=["rolling5_xg_difference"])).encode(
 if len(trend) < 5:
     st.info("Cần ít nhất 5 trận để tính xu hướng.")
 else:
-    zero = alt.Chart(pd.DataFrame({"y": [0]})).mark_rule(color=GREY).encode(y="y:Q")
-    line = base.mark_line(color=BLUE, strokeWidth=2) + base.mark_circle(color=BLUE, size=64)
+    palette = colours()
+    zero = alt.Chart(pd.DataFrame({"y": [0]})).mark_rule(color=palette.grey).encode(y="y:Q")
+    line = base.mark_line(color=palette.blue, strokeWidth=2)
+    line += base.mark_circle(color=palette.blue, size=64)
     st.altair_chart((zero + line).properties(height=280), width="stretch")
 with st.expander("Bảng từng trận"):
     show_table(

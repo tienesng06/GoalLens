@@ -9,10 +9,6 @@ import streamlit as st
 
 from components.common import (
     BENCHMARK_XG,
-    BLUE,
-    GREY,
-    INK,
-    ORANGE,
     in_scope,
     loaded_seasons,
     read,
@@ -21,9 +17,11 @@ from components.common import (
     xg_label,
     xg_note,
 )
+from components.theme import colours
 from goallens.db import repository
 
 st.title("Model Evaluation")
+palette = colours()
 models = read(repository.models)
 if models.empty:
     st.info("Chưa có mô hình nào. Chạy `make train` để huấn luyện; số liệu đang dùng xG StatsBomb.")
@@ -71,7 +69,7 @@ def reliability_chart(name: str, colour: str, top: float) -> alt.LayerChart:
     axis = alt.Scale(domain=[0, top], nice=False)
     perfect = (
         alt.Chart(pd.DataFrame({"x": [0, top], "y": [0, top]}))
-        .mark_line(color=GREY, strokeWidth=1.5, strokeDash=[6, 4])
+        .mark_line(color=palette.grey, strokeWidth=1.5, strokeDash=[6, 4])
         .encode(
             alt.X(
                 "x:Q",
@@ -91,13 +89,19 @@ def reliability_chart(name: str, colour: str, top: float) -> alt.LayerChart:
         alt.Tooltip("high:Q", title="đến", format=".3f"),
     ]
     layers = perfect
-    for data, ink, shape in ((baseline, INK, "diamond"), (bins, colour, "circle")):
+    for data, ink, shape in ((baseline, palette.ink, "diamond"), (bins, colour, "circle")):
         base = alt.Chart(data).encode(alt.X("predicted:Q", scale=axis), tooltip=tooltip)
         layers += base.mark_rule(color=ink, strokeWidth=1.5).encode(
             alt.Y("low:Q", scale=axis), alt.Y2("high:Q")
         )
         layers += base.mark_point(
-            color=ink, fill=ink, shape=shape, size=80, opacity=1, stroke="white", strokeWidth=1.5
+            color=ink,
+            fill=ink,
+            shape=shape,
+            size=80,
+            opacity=1,
+            stroke=palette.surface,
+            strokeWidth=1.5,
         ).encode(alt.Y("observed:Q", scale=axis))
     return layers.properties(height=340)
 
@@ -111,7 +115,7 @@ def roc_chart() -> alt.LayerChart:
     curves["step"] = range(len(curves))
     chance = alt.Chart(pd.DataFrame({"fpr": [0, 1], "tpr": [0, 1]}))
     return (
-        chance.mark_line(color=GREY, strokeWidth=1.5, strokeDash=[6, 4]).encode(
+        chance.mark_line(color=palette.grey, strokeWidth=1.5, strokeDash=[6, 4]).encode(
             alt.X("fpr:Q", title="Tỉ lệ báo nhầm (không vào mà xếp cao)"),
             alt.Y("tpr:Q", title="Tỉ lệ bắt đúng bàn thắng"),
         )
@@ -124,7 +128,7 @@ def roc_chart() -> alt.LayerChart:
             color=alt.Color(
                 "name:N",
                 title=None,
-                scale=alt.Scale(domain=names, range=[BLUE, ORANGE]),
+                scale=alt.Scale(domain=names, range=[palette.blue, palette.orange]),
                 legend=alt.Legend(orient="top", labelLimit=300),
             ),
             tooltip=[
@@ -200,15 +204,15 @@ def show_test() -> None:
     st.subheader("Xác suất có đúng không (reliability)")
     points = [b for bins in test["reliability"].values() for b in bins]
     top = min(1.0, 0.05 + max(max(b["high"], b["predicted"]) for b in points))
-    panels = (("model", BLUE), ("statsbomb", ORANGE))
+    panels = (("model", palette.blue), ("statsbomb", palette.orange))
     for column, (name, colour) in zip(st.columns(2), panels, strict=True):
         with column:
             st.markdown(f"**{NAMES[name]}**")
             st.altair_chart(reliability_chart(name, colour, top), width="stretch")
     st.caption(
         "Mỗi chấm tròn là một phần mười số cú sút, xếp theo xG; vạch dọc là CI 95%. Nét đứt: xG "
-        "bằng đúng tỉ lệ thật. Chấm nằm trên nét đứt: mô hình đoán thấp hơn thực tế. Hình thoi "
-        "đen: baseline, chỉ có một giá trị nên chỉ có một điểm."
+        "bằng đúng tỉ lệ thật. Chấm nằm trên nét đứt: mô hình đoán thấp hơn thực tế. Hình thoi: "
+        "baseline, chỉ có một giá trị nên chỉ có một điểm."
     )
     with st.expander("Bảng số liệu của biểu đồ reliability"):
         bins = pd.DataFrame(

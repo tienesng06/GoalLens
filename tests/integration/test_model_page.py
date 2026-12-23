@@ -16,9 +16,10 @@ from goallens.ml.train import _metrics, fit, predict
 from goallens.transform import run_marts
 from tests.integration.test_app import (
     PAGES,
+    assert_only_the_theme_changes,
+    everything,
     forget,
     run_page,
-    shown_names,
     use_test_database,  # noqa: F401  (fixture)
     words,
 )
@@ -63,13 +64,6 @@ def metrics():
 def update(engine, assignment, **params):
     with engine.begin() as conn:
         conn.execute(text(f"UPDATE ml.model_registry SET {assignment}"), params)
-
-
-def everything(app) -> str:
-    """All text on the page, labels and table headers included."""
-    parts = [words(e) for e in (app.markdown, app.caption, app.info, app.warning, app.error)]
-    parts += [m.label for m in app.metric] + [name for t in shown_names(app) for name in t]
-    return "\n".join(parts)
 
 
 def test_without_a_model_the_page_says_how_to_train_one(built):
@@ -137,6 +131,10 @@ def test_the_page_shows_the_registered_test_metrics(built, metrics):
         "Chưa thấy khác biệt",
     ]
     assert "được dùng cho logreg-0" in words(app.markdown)
+
+
+def test_the_theme_changes_colours_only_on_the_model_page(built):
+    assert assert_only_the_theme_changes(PAGE) == 3
 
 
 def test_every_page_names_the_model_once_the_marts_use_it(built, engine, settings, request):

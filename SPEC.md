@@ -842,6 +842,11 @@ Every page shows the StatsBomb attribution.
 Club and league pages state that goals − xG over one season mixes finishing, goalkeeping and
 chance, and does not by itself prove quality or luck.
 
+The dashboard has a light and a dark theme. It follows the system, and the reader can choose in
+Streamlit's menu. Chart colours come from one palette per theme (`app/components/theme.py`), checked for
+contrast by a test. Streamlit does not rerun a page when its theme changes, so a small component on every
+page asks for one rerun when the background and the palette disagree. The theme changes no number.
+
 UX requirements: handle database and model errors; useful empty-state messages; explicit units and
 definitions; cache reads keyed by the latest `meta.dq_results.id`, the latest load run and the state of the model
 registry, so caches refresh after every load, build, training, evaluation and activation. Every page
@@ -913,14 +918,13 @@ goallens/
 │   └── goallens_train.py
 ├── app/
 │   ├── streamlit_app.py
-│   ├── components/{common,pitch}.py
-│   ├── assets/                     # StatsBomb logo, supplied by the owner (§3.2)
+│   ├── components/{common,pitch,theme}.py
+│   ├── assets/                     # logos (§3.2)
 │   └── views/                      # one file per page; not pages/, see streamlit_app.py
 ├── scripts/fetch_official_table.py # run by hand: official league table → dbt seed
 ├── data/landing/                   # git-ignored
 ├── models/                         # git-ignored artifacts
 ├── reports/{figures/,experiments.md,evaluation.md}
-├── notebooks/01_exploratory_analysis.ipynb
 └── tests/
     ├── fixtures/                   # synthetic StatsBomb-shaped JSON
     ├── unit/

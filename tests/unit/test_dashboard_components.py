@@ -1,10 +1,12 @@
 """Dashboard logic that needs no database."""
 
 import hashlib
+from types import SimpleNamespace
 
 import pandas as pd
 import pytest
 
+from components import theme
 from components.common import LOGO, build_problems, xg_label, xg_note_text
 from components.pitch import GOAL, shot_map
 
@@ -74,6 +76,36 @@ def test_the_statsbomb_logo_is_the_official_file_unchanged():
     assert hashlib.sha256(LOGO.read_bytes()).hexdigest() == official
 
 
+def contrast(one: str, other: str) -> float:
+    """WCAG 2 contrast ratio of two #rrggbb colours."""
+
+    def luminance(colour):
+        parts = [int(colour[i : i + 2], 16) / 255 for i in (1, 3, 5)]
+        parts = [c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in parts]
+        return 0.2126 * parts[0] + 0.7152 * parts[1] + 0.0722 * parts[2]
+
+    dark, light = sorted((luminance(one), luminance(other)))
+    return (light + 0.05) / (dark + 0.05)
+
+
+@pytest.mark.parametrize("palette", theme.PALETTES.values(), ids=theme.PALETTES)
+def test_chart_colours_are_readable_on_their_own_background(palette):
+    for text in (palette.ink, palette.grey):
+        assert contrast(text, palette.surface) >= 4.5
+    for mark in (palette.blue, palette.orange):
+        assert contrast(mark, palette.surface) >= 3
+    # The pitch lines are there, and stay behind the shots.
+    assert 1.5 <= contrast(palette.grid, palette.surface) <= 2.5
+
+
+@pytest.mark.parametrize(("told", "used"), [(None, "light"), ("light", "light"), ("dark", "dark")])
+def test_the_palette_follows_the_browser(monkeypatch, told, used):
+    monkeypatch.setattr(theme.st, "context", SimpleNamespace(theme=SimpleNamespace(type=told)))
+    assert theme.current_theme() == used
+    assert theme.colours() is theme.PALETTES[used]
+    assert contrast(theme.PALETTES["dark"].surface, "#000000") < 2  # the dark one is dark
+
+
 def test_shot_map_leaves_out_invalid_locations_and_fits_long_shots():
     shots = pd.DataFrame(
         [
@@ -90,6 +122,15 @@ def test_shot_map_leaves_out_invalid_locations_and_fits_long_shots():
     assert (
         "height / 85" in chart.to_dict()["layer"][1]["encoding"]["y"]["scale"]["domain"][0]["expr"]
     )
+
+
+@pytest.mark.parametrize("used", theme.PALETTES)
+def test_the_size_legend_is_visible_in_both_themes(monkeypatch, used):
+    monkeypatch.setattr(theme.st, "context", SimpleNamespace(theme=SimpleNamespace(type=used)))
+    chart = shot_map(pd.DataFrame([SHOT | {"x": 110.0, "y": 10.0}]), "xG").to_dict()
+    legend = chart["layer"][1]["encoding"]["size"]["legend"]
+    ink = theme.PALETTES[used].ink
+    assert (legend["symbolFillColor"], legend["symbolStrokeColor"]) == (ink, ink)
 
 
 def test_shot_map_is_not_mirrored_and_keeps_its_proportions():

@@ -6,6 +6,7 @@ The frame's messages are also tested on a small page of their own.
 """
 
 import re
+from dataclasses import astuple
 from pathlib import Path
 
 import pytest
@@ -13,6 +14,7 @@ import streamlit as st
 from sqlalchemy import text
 from streamlit.testing.v1 import AppTest
 
+from components.theme import PALETTES
 from goallens.config import get_settings
 from goallens.db import repository
 from tests.integration.test_repository import (
@@ -42,8 +44,10 @@ def use_test_database(monkeypatch, test_db_url):
     forget()
 
 
-def run_page(name) -> AppTest:
-    app = AppTest.from_file(str(APP / "streamlit_app.py"), default_timeout=30).run()
+def run_page(name, theme=None) -> AppTest:
+    app = AppTest.from_file(str(APP / "streamlit_app.py"), default_timeout=30)
+    app.context["theme"] = theme
+    app.run()
     app.switch_page(f"views/{name}").run()
     assert not app.exception
     return app
@@ -74,6 +78,28 @@ def words(elements) -> str:
 
 def shown_names(app) -> list[list[str]]:
     return [list(d.value.columns) for d in app.dataframe]
+
+
+def everything(app) -> str:
+    """All text on the page, labels and table headers included."""
+    parts = [words(e) for e in (app.markdown, app.caption, app.info, app.warning, app.error)]
+    parts += [m.label for m in app.metric] + [name for t in shown_names(app) for name in t]
+    return "\n".join(parts)
+
+
+def assert_only_the_theme_changes(name) -> int:
+    """Same words and numbers in both themes, each chart in its own colours. Returns the charts."""
+    light, dark = run_page(name, "light"), run_page(name, "dark")
+    assert everything(light) == everything(dark)
+    assert [m.value for m in light.metric] == [m.value for m in dark.metric]
+    assert [d.value.to_csv() for d in light.dataframe] == [d.value.to_csv() for d in dark.dataframe]
+    charts = [[c.proto.spec for c in app.get("vega_lite_chart")] for app in (light, dark)]
+    for old, new in zip(astuple(PALETTES["light"]), astuple(PALETTES["dark"]), strict=True):
+        assert not [spec for spec in charts[0] if new in spec]
+        assert not [spec for spec in charts[1] if old in spec]
+        charts[0] = [spec.replace(old, new) for spec in charts[0]]
+    assert charts[0] == charts[1]
+    return len(charts[0])
 
 
 # Frame
@@ -247,6 +273,21 @@ def test_league_page_shows_the_table(full_season):
     table = app.dataframe[0].value
     assert table["Câu lạc bộ"].tolist() == ["Home FC", "Away FC"]
     assert table["Điểm"].tolist() == [4, 1]
+
+
+@pytest.mark.parametrize(
+    ("name", "charts"),
+    [
+        ("overview.py", 0),
+        ("match_explorer.py", 2),
+        ("player_analysis.py", 0),  # the first player has no shot
+        ("club_analysis.py", 2),
+        ("league_analysis.py", 3),
+        ("data_quality.py", 0),
+    ],
+)
+def test_the_theme_changes_colours_only(full_season, name, charts):
+    assert assert_only_the_theme_changes(name) == charts
 
 
 def test_league_page_says_how_ties_are_broken(full_season, engine):

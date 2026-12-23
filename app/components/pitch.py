@@ -10,7 +10,8 @@ import altair as alt
 import pandas as pd
 import streamlit as st
 
-from components.common import BENCHMARK_XG, BLUE, GREY, GRID, show_table, xg_label
+from components.common import BENCHMARK_XG, show_table, xg_label
+from components.theme import colours
 
 UNIT = 5.5  # largest number of pixels per pitch unit
 LEGENDS = 185  # pixels of height for the two legends and the padding
@@ -49,6 +50,7 @@ def _pitch_lines() -> pd.DataFrame:
 
 def shot_map(shots: pd.DataFrame, xg_name: str) -> alt.LayerChart:
     """Draw the shots with a valid location; the view grows for a shot from the own half."""
+    palette = colours()
     shown = shots[shots["has_valid_location"]].sort_values("is_goal")
     shown = shown.assign(
         result=shown["is_goal"].map({True: GOAL, False: NO_GOAL}),
@@ -64,7 +66,7 @@ def shot_map(shots: pd.DataFrame, xg_name: str) -> alt.LayerChart:
     along = alt.Y("x:Q", scale=alt.Scale(domain=[low, 123], nice=False), axis=None)
     pitch = (
         alt.Chart(_pitch_lines())
-        .mark_line(color=GRID, strokeWidth=1.5, clip=True)
+        .mark_line(color=palette.grid, strokeWidth=1.5, clip=True)
         .encode(across, along, detail="line:N", order="order:Q")
     )
     results = [GOAL, NO_GOAL]
@@ -78,20 +80,27 @@ def shot_map(shots: pd.DataFrame, xg_name: str) -> alt.LayerChart:
             fill=alt.Fill(
                 "result:N",
                 title="Kết quả",
-                scale=alt.Scale(domain=results, range=[BLUE, "transparent"]),
+                scale=alt.Scale(domain=results, range=[palette.blue, "transparent"]),
                 legend=alt.Legend(orient="top"),
             ),
             stroke=alt.Stroke(
                 "result:N",
                 title="Kết quả",
-                scale=alt.Scale(domain=results, range=[BLUE, GREY]),
+                scale=alt.Scale(domain=results, range=[palette.blue, palette.grey]),
                 legend=alt.Legend(orient="top"),
             ),
             size=alt.Size(
                 "xg:Q",
                 title="xG",
                 scale=alt.Scale(domain=[0, 1], range=[30, 600]),
-                legend=alt.Legend(orient="bottom", values=[0.05, 0.3, 0.8], format=".2f"),
+                legend=alt.Legend(
+                    orient="bottom",
+                    values=[0.05, 0.3, 0.8],
+                    format=".2f",
+                    # Black by default, which disappears on the dark background.
+                    symbolFillColor=palette.ink,
+                    symbolStrokeColor=palette.ink,
+                ),
             ),
             tooltip=[
                 alt.Tooltip("player_name:N", title="Cầu thủ"),
@@ -108,7 +117,7 @@ def shot_map(shots: pd.DataFrame, xg_name: str) -> alt.LayerChart:
         (pitch + points)
         .properties(height=(123 - bottom) * UNIT + LEGENDS)
         .configure_view(stroke=None)
-        .configure_legend(labelColor=GREY, titleColor=GREY)
+        .configure_legend(labelColor=palette.grey, titleColor=palette.grey)
     )
 
 

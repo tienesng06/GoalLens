@@ -9,14 +9,12 @@ from psycopg.errors import UndefinedTable
 from sqlalchemy import Engine
 from sqlalchemy.exc import OperationalError, ProgrammingError
 
+from components.theme import follow_theme
 from goallens.db import repository
 from goallens.db.engine import make_engine
 
 LOGO = Path(__file__).parents[1] / "assets" / "statsbomb_logo.png"
 SOURCE_URL = "https://github.com/statsbomb/open-data"
-
-# Chart colours, for the light theme set in .streamlit/config.toml.
-BLUE, ORANGE, INK, GREY, GRID = "#257de0", "#c2570c", "#191919", "#666666", "#c2c2c2"
 
 # StatsBomb's xG where it stands next to the model's. The xG in use is named by xg_label.
 BENCHMARK_XG = "xG (StatsBomb)"
@@ -118,6 +116,7 @@ def _warnings() -> None:
 
 def page_frame(run: Callable[[], None]) -> None:
     """Show the attribution and warnings, then the page; turn database errors into advice."""
+    follow_theme()
     _attribution()
     try:
         _warnings()
