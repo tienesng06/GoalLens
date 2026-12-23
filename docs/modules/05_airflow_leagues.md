@@ -83,8 +83,11 @@ gặp nhau qua dòng lệnh.
 
 ### Image chỉ chứa code đã commit
 `git archive HEAD | docker build` đưa vào đúng những file git quản lý. Cách thường gặp là `COPY .` kèm
-`.dockerignore`: quên một dòng là `.env` lọt vào image. Code trong image thuộc root nên task không tự sửa
-được code của mình.
+`.dockerignore`: quên một dòng là `.env` lọt vào image.
+
+Code trong image thuộc root và chỉ root ghi được. Chỉ thuộc root thì **chưa đủ**: `git archive` mặc định cho nhóm
+quyền ghi (664 và 775), mà user của Airflow luôn thuộc nhóm root. Vì vậy `Makefile` dùng
+`git -c tar.umask=0022 archive`. Trong `/opt/goallens`, task chỉ ghi được `data/`, `models/`, cùng `target/` và `logs/` của dbt.
 
 ### Cùng một lock
 Load, transform, score và marts dùng chung một advisory lock, nên chạy `make` khi DAG đang chạy thì một bên
@@ -168,15 +171,19 @@ hiện, vì máy này đang dùng mật khẩu mẫu của `.env.example`, vốn
 
 **Mô hình trong container.** `goallens_train` cho đúng `logreg-7a06c100e7bb`; registry và artifact không đổi.
 `goallens model evaluate` bị từ chối: image có lệnh `git` nhưng không có repository, nên không ghi được commit của
-code. Tên phiên bản chỉ phụ thuộc đầu vào, và `train` không so kết quả fit với artifact đã đăng ký, nên lần chạy này
-không chứng minh artifact dựng lại được trên Linux.
+code. Tên phiên bản chỉ phụ thuộc đầu vào, và `train` không so kết quả fit với artifact đã đăng ký, nên riêng lần chạy
+này không chứng minh mô hình dựng lại được trên Linux.
+
+**Trên Linux x86 (số của reviewer, builder không đo lại).** Reviewer train lại từ đầu: cùng phiên bản, log loss test
+0,28068, tổng xG Premier League 949,82, khớp số trong [tài liệu M4](04_features_model.md). Đây là so kết quả, không so
+từng byte của artifact. Reviewer cũng đã chạy Airflow ở đó với `AIRFLOW_UID=1000` và trigger bằng trang web.
 
 ## 5. Đọc code theo thứ tự
 
 1. `airflow/dags/goallens_pipeline.py`: cả DAG trong một màn hình.
 2. `docker-compose.yml`, khối `x-airflow`: cái gì lấy từ `.env`, cái gì bị ghi đè.
 3. `docker/airflow/Dockerfile`: ba môi trường, và quyền sở hữu của code.
-4. `Makefile`, `airflow-up`: sinh bí mật, `git archive`.
+4. `Makefile`, `airflow-up`: sinh bí mật, `git archive` và `tar.umask`.
 5. `tests/dags/test_dags.py`: những gì DAG không được phép đổi.
 6. `mart_league_table.sql`: CTE `head_to_head`.
 7. `assert_league_table_matches_official.sql`, rồi `tests/integration/test_official_table.py`.
@@ -209,6 +216,8 @@ một database tạm dựng từ fixture.
 | 12. Trả lại file, chạy DAG | Xanh, mart như cũ |
 | 13. Giữ lock từ session khác, chạy DAG | `load_raw` đỏ ngay: `another goallens command is running; try again when it has finished`. Mart giữ nguyên |
 | 14. Bỏ mọi biến Airflow khỏi `.env`, chạy `make up pipeline` | Chạy bình thường |
+| 15. Trong container, bằng user của task (UID 50000 và 1000): thêm một DAG, sửa và xóa `transform.py` | Trước khi sửa: **làm được cả ba**, 225 trên 226 đường dẫn ghi được. Sau `a166ac2`: `Permission denied` cả ba |
+| 16. `transform` có `skip_on_exit_code=1`; `build_marts` có `trigger_rule="all_done"`; `extract` có `SCOPE` riêng trong `env` | Trước `5536c8c`: 4 test DAG vẫn xanh ở cả ba. Nay `make test-dags` fail ở cả ba |
 
 Reviewer cài thêm 7 lỗi mà 236 test lúc đó vẫn xanh. Nặng nhất: chỉ cần một giải thiếu trận là thứ hạng của
 **mọi** giải không còn được so. Cả bảy nay đã có test (`17986af`).
@@ -221,6 +230,10 @@ chọn. Với một máy và dữ liệu đã ghim, `make` là đủ.
 
 **Vì sao không viết mỗi model dbt thành một task Airflow?**
 Khi đó phải ghi `dq_results` và giữ lock ở hai nơi. Kết quả từng model đã có trên trang Data Quality.
+
+**Code trong image thuộc root, sao task vẫn sửa được?**
+Vì quyền ghi còn đến từ nhóm. User của Airflow có UID nào cũng thuộc nhóm root, và file có quyền 664. Phải thử ghi
+bằng chính user đó; nhìn chủ sở hữu thì không thấy lỗi.
 
 **Vì sao không retry `transform`?**
 Nó fail vì dữ liệu sai hoặc code sai. Chạy lại chỉ cho cùng lỗi, chậm hơn.

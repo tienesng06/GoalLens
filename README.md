@@ -84,9 +84,10 @@ make score marts                             # use it
 ```
 
 The model learns from `TRAIN_SCOPE`, whatever else `SCOPE` loads. The same data, parameters and
-packages give the same version, so `make train` on a fresh clone gives the model described above; its artifact is not in the repository. `evaluate` refuses a second
-version on test matches that were already used, and code with uncommitted changes. `uv run goallens
-model experiment` tries optional features on the validation matches only.
+packages give the same version, so `make train` on a fresh clone gives the model described above; its
+artifact is not in the repository. `evaluate` refuses a second version on test matches that were
+already used, and code with uncommitted changes. `uv run goallens model experiment` tries optional
+features on the validation matches only.
 
 ## Run it with Airflow (optional)
 
