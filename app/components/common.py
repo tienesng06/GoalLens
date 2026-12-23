@@ -83,11 +83,8 @@ def build_problems(build: pd.DataFrame) -> list[str]:
 
 def _attribution() -> None:
     with st.sidebar:
-        if LOGO.exists():
-            st.image(str(LOGO))
+        st.image(str(LOGO))
         st.markdown(f"Data: [StatsBomb Open Data]({SOURCE_URL})")
-        if not LOGO.exists():
-            st.warning("Thiếu logo StatsBomb (app/assets/statsbomb_logo.png), xem SPEC §3.2.")
 
 
 def _warnings() -> None:

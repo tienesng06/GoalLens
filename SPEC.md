@@ -118,15 +118,31 @@ The central engineering question is:
 The repository README (read at the pinned commit) states that data is made available for public
 research and genuine interest in football analytics, and that anyone who publishes, shares or
 distributes research, analysis or insights based on the data must state the data source as
-StatsBomb and use the StatsBomb logo from their media pack.
+StatsBomb and use the StatsBomb logo, available in their
+[media pack](https://statsbomb.com/media-pack/).
+
+The repository also holds `LICENSE.pdf`, the StatsBomb Public Data User Agreement (read at the pinned
+commit; sha256 `a5462e69aeb71a39268b760b110c5c2190a2e0cee3015ba976f66bd71f6c2bb4`). Using the data means
+accepting it. What binds this project:
+
+| Clause | Rule |
+|---|---|
+| 1.2.1 | Do not edit, distort, distribute, reproduce, sell or otherwise provide the data to a third party |
+| 1.2.2 | Do not commercially exploit the data or any analysis derived from it |
+| 1.4 | Any published analysis carries the StatsBomb logo |
 
 Rules for this project:
-- README and dashboard credit "Data: StatsBomb Open Data" and display the StatsBomb logo,
-  obtained from the official media pack under its own terms.
-- Do not assume open access permits commercial use.
-- Raw source files are not committed (`data/landing/` is git-ignored).
+- README, dashboard and published analysis credit "Data: StatsBomb Open Data" and display the StatsBomb
+  logo.
+- The logo is `img/SB - Icon Lockup - Colour positive.png` of the official repository at the pinned
+  commit (sha256 `8ba5480785f0dc4be2342ec47c70509483eb79287f85f92be1dfba36fc2872a7`), because the media
+  pack cannot be downloaded by script. The file is used as it is: not recoloured, not cropped, no
+  version for a dark background.
+- Commercial use of the data, or of any analysis made from it, is forbidden.
+- Raw source files are not committed (`data/landing/` is git-ignored), and nothing published contains
+  rows of the source data.
 - Test fixtures are synthetic, not copies of source files.
-- Re-read the README whenever the pinned commit changes.
+- Re-read the README and `LICENSE.pdf` whenever the pinned commit changes.
 
 ### 3.3 Verified facts at the pinned commit
 

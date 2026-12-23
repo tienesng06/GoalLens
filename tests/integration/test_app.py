@@ -129,6 +129,7 @@ def test_every_page_is_in_the_frame(built, monkeypatch, name):
     app = run_page(name)
     assert app.title[0].value == title
     assert "StatsBomb Open Data" in words(app.sidebar.markdown)
+    assert app.sidebar.get("image") and not app.sidebar.warning
     monkeypatch.setenv("POSTGRES_PORT", "1")
     forget()
     app = run_page(name)

@@ -1,9 +1,11 @@
 """Dashboard logic that needs no database."""
 
+import hashlib
+
 import pandas as pd
 import pytest
 
-from components.common import build_problems, xg_label, xg_note_text
+from components.common import LOGO, build_problems, xg_label, xg_note_text
 from components.pitch import GOAL, shot_map
 
 
@@ -65,6 +67,11 @@ SHOT = {
     "is_goal": True,
     "has_valid_location": True,
 }
+
+
+def test_the_statsbomb_logo_is_the_official_file_unchanged():
+    official = "8ba5480785f0dc4be2342ec47c70509483eb79287f85f92be1dfba36fc2872a7"  # SPEC §3.2
+    assert hashlib.sha256(LOGO.read_bytes()).hexdigest() == official
 
 
 def test_shot_map_leaves_out_invalid_locations_and_fits_long_shots():
