@@ -1,17 +1,31 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="app/assets/goallens_logo_dark.png">
+    <img src="app/assets/goallens_logo_light.png" alt="GoalLens" width="260">
+  </picture>
+</p>
+
 # GoalLens
 
 A football data platform on PostgreSQL. It ingests StatsBomb open event data, models it into a
 tested warehouse, and uses that warehouse for an expected goals (xG) model and a dashboard.
 
-**Status:** Milestone 5 of 6 complete. Five 2015/16 leagues (1,551 matches, 5.44 M events, 38,728
-shots) load from one setting, are modelled with dbt into tested staging, core and mart layers, scored
-by GoalLens' own xG model, and shown in a seven-page dashboard. The pipeline runs with Make or with
-Airflow. The computed tables of the Premier League, La Liga and Serie A match the official ones, and
-so does Ligue 1 once the three matches the source lacks are added. The Bundesliga has one club's
-matches only. See [SPEC.md](SPEC.md) for the full design and roadmap.
+- **Data:** five 2015/16 leagues load from one setting: 1,551 matches, 5.44 M events, 38,728 shots.
+- **Warehouse:** dbt builds tested staging, core and mart layers. The computed tables of the Premier
+  League, La Liga and Serie A match the official ones, and so does Ligue 1 once the three matches the source
+  lacks are added.
+- **Model:** GoalLens' own xG, a logistic regression, scores every shot in batch.
+- **Running it:** with Make, or with Airflow, which calls the same commands.
 
-The model is a logistic regression, measured once on the last 57 matches of the season. It is clearly
-better than a constant goal rate and not as good as StatsBomb's own xG:
+**Status:** Milestone 6 of 6, delivery, in progress. [SPEC.md](SPEC.md) has the full design.
+
+![League Analysis page: the Premier League table next to the ranking by xG difference](docs/img/league_analysis.png)
+
+*League Analysis, with xG from the GoalLens model. Before a model is trained, the same page shows StatsBomb's xG
+and other values in the xG columns.*
+
+The model was measured once, on the last 57 matches of the season. It is clearly better than a constant goal
+rate and not as good as StatsBomb's own xG:
 
 | Test set, 1,551 shots | Log loss | Brier | ROC-AUC |
 |---|---|---|---|
@@ -21,21 +35,77 @@ better than a constant goal rate and not as good as StatsBomb's own xG:
 
 Confidence intervals, reliability and error analysis: [reports/evaluation.md](reports/evaluation.md).
 
-![League Analysis page: league table next to the ranking by xG difference](docs/modules/img/m4_league_analysis.png)
+What the data can answer: [Leicester City 2015/16: chance quality or
+overperformance?](docs/articles/leicester_2015_16.md)
 
-## Setup
+## Architecture
 
-Requires [uv](https://docs.astral.sh/uv/), Docker with Compose, and Make.
-
-```bash
-make setup     # install dependencies and git hooks, create .env
-make up        # start PostgreSQL
-make migrate   # create the database schemas
-make test      # run all tests
+```mermaid
+flowchart TD
+    source["StatsBomb open data<br>at a pinned commit"] -->|"extract (Python)"| landing["data/landing<br>JSON files"]
+    landing -->|"load (Python)"| raw
+    subgraph pg [PostgreSQL]
+        raw["raw<br>one row per event, JSONB"] -->|"transform (dbt)"| core["staging, core, features<br>tested tables"]
+        core -->|"score (Python)"| ml["ml<br>model registry, shot predictions"]
+        core -->|"marts (dbt)"| marts["marts<br>one definition per metric"]
+        ml --> marts
+        meta["meta<br>runs, rejects, drift, test results"]
+    end
+    core -->|"train, evaluate, activate (by hand)"| model["models/<br>model file"]
+    model --> ml
+    marts --> app["Streamlit dashboard"]
+    ml --> app
+    meta --> app
 ```
 
-`make setup` creates `.env` from `.env.example`. Change the password there before the first
-`make up`. If port 5432 is in use, change `POSTGRES_PORT`. Run `make` to list all commands.
+Python and dbt record each run in `meta`. Alembic owns the schemas Python writes, dbt the ones it builds.
+Airflow is optional: its tasks call the same `goallens` commands as `make pipeline`. The reasons are in
+[docs/decisions](docs/decisions).
+
+![dbt lineage: raw tables on the left, marts on the right](docs/img/lineage.png)
+
+## From a clean machine to the dashboard
+
+Requires Git, [uv](https://docs.astral.sh/uv/), Docker with Compose, and Make. uv installs Python 3.12 if it is
+missing. The default is one league, the Premier League 2015/16: a download of about 1.1 GB, and roughly 5 GB of
+disk in all. Use `git clone` and not the ZIP file, because `evaluate` records the commit of the code.
+
+```bash
+git clone https://github.com/tienesng06/goallens.git && cd goallens
+make setup        # install dependencies and git hooks, create .env
+```
+
+Now change `POSTGRES_PASSWORD` in `.env`, before the database is created. Then:
+
+```bash
+make up migrate   # start PostgreSQL, create the schemas
+make pipeline     # download, load, build and test everything
+make app          # open http://localhost:8501
+```
+
+The dashboard now works, with **StatsBomb's xG**, which it labels "xG (StatsBomb, tạm thời)": interim. The GoalLens
+model is not in the repository. To use it, train it:
+
+```bash
+make train                                   # prints the version, logreg-7a06c100e7bb
+uv run goallens model evaluate <version>
+uv run goallens model activate <version>
+make score marts
+```
+
+The same data and packages give the same version. `evaluate` writes `reports/evaluation.md` again with
+your date and commit, so `git status` shows it as changed; `git restore reports/evaluation.md` brings the original
+back.
+
+`make test` runs all tests, in a throwaway `<db>_test` database. Run `make` to list all commands.
+
+**If something is in the way**
+
+- *Password changed after the first `make up`.* The database keeps the old one, and every command fails with
+  "password authentication failed". Set the new password there too, by typing it twice:
+  `docker compose exec db psql -U goallens -d goallens -c '\password'`
+- *Port 5432 is in use.* Change `POSTGRES_PORT` in `.env` and run `make up` again.
+- *Port 8501 is in use.* Run `uv run streamlit run app/streamlit_app.py --server.port 8502`.
 
 ## Load the data
 
@@ -74,20 +144,12 @@ After pulling a change that adds a migration, run `make migrate` before `make tr
 
 ## Train a model
 
-Without an active model the marts use StatsBomb's xG.
+The commands are [above](#from-a-clean-machine-to-the-dashboard). Without an active model the marts use
+StatsBomb's xG.
 
-```bash
-make train                                   # register a model, inactive; prints its version
-uv run goallens model evaluate <version>     # measure it on the test matches, write reports/evaluation.md
-uv run goallens model activate <version>
-make score marts                             # use it
-```
-
-The model learns from `TRAIN_SCOPE`, whatever else `SCOPE` loads. The same data, parameters and
-packages give the same version, so `make train` on a fresh clone gives the model described above; its
-artifact is not in the repository. `evaluate` refuses a second version on test matches that were
-already used, and code with uncommitted changes. `uv run goallens model experiment` tries optional
-features on the validation matches only.
+The model learns from `TRAIN_SCOPE`, whatever else `SCOPE` loads. `evaluate` measures it on the test matches. It
+refuses a second version on test matches that were already used, and code with uncommitted changes.
+`uv run goallens model experiment` tries optional features on the validation matches only.
 
 ## Run it with Airflow (optional)
 
@@ -121,13 +183,64 @@ Evaluation and Data Quality. The interface is in Vietnamese. It reads the marts 
 the model registry, refreshes after every command that changes them, and warns when the latest build
 failed, when the marts are out of date, or when they do not use the active model.
 
+It follows the system's light or dark theme; the menu at the top right can override that.
+
+![Club Analysis page in the dark theme: Leicester City, 81 points, xG difference +17.3](docs/img/club_analysis_dark.png)
+
+*Club Analysis for Leicester City, with xG from the GoalLens model.*
+
+![Model Evaluation page: test metrics and reliability charts](docs/img/model_evaluation.png)
+
+*Model Evaluation: the GoalLens model next to the baseline and StatsBomb's xG, on the test matches.*
+
+## Limitations
+
+- The model learned from one season of one league. It has never been measured on La Liga, Serie A, Ligue 1 or the
+  Bundesliga, on purpose, so that they can still serve as test matches. Goals minus xG there may be the model's
+  error.
+- About 70% of the Premier League shots it scores are shots it learned from. Season totals look closer to the goals
+  than they would on new matches.
+- It does not know where the goalkeeper and the defenders stood. The data has this; the model does not use it yet.
+- The Bundesliga has the 34 matches of one club, so it has no league table. Ligue 1 lacks three matches, which are
+  named on the dashboard.
+- Everything is from 2015/16, and the source is pinned to one commit. This is not a live service.
+
+## Next steps
+
+1. Positions of the goalkeeper and defenders at the shot, as model features.
+2. A gradient boosting model as challenger, tuned on validation matches only.
+3. Expected points, simulated from the xG of each shot.
+4. World Cup and Euro tournaments with complete data.
+5. A containerised deployment of the dashboard.
+
+The full list is in [SPEC §17](SPEC.md#17-future-extensions-only-after-m6).
+
 ## Documentation
 
 - [SPEC.md](SPEC.md): design, data model and milestones
+- [docs/decisions](docs/decisions): nine decisions, each with its context and its price
+- [docs/articles](docs/articles/leicester_2015_16.md): Leicester City 2015/16, with the SQL behind every number
 - [docs/source_semantics.md](docs/source_semantics.md): how to read the source data, and its traps
 - [docs/modules](docs/modules/README.md): how and why each module is built (in Vietnamese)
 
 ## Data
 
-Data: [StatsBomb Open Data](https://github.com/statsbomb/open-data). Source files are downloaded at
-a pinned commit and are not redistributed in this repository.
+<a href="https://github.com/statsbomb/open-data"><img src="app/assets/statsbomb_logo.png" alt="StatsBomb" width="200"></a>
+
+Data: [StatsBomb Open Data](https://github.com/statsbomb/open-data). Using it means accepting the StatsBomb Public
+Data User Agreement (`LICENSE.pdf` in that repository). What matters most here:
+
+- The data may not be passed on (1.2.1). Source files are downloaded at a pinned commit and are not in this
+  repository; the test fixtures are synthetic.
+- Neither the data nor analysis made from it may be used commercially (1.2.2).
+- Published analysis must show the StatsBomb logo (1.4).
+
+The official league tables used as a check
+([official_league_tables.csv](dbt/goallens/seeds/official_league_tables.csv)) come from Wikipedia, under
+[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). The exact revisions are in
+[scripts/fetch_official_table.py](scripts/fetch_official_table.py).
+
+## License
+
+[MIT](LICENSE), for the code only. It does not cover the two logos, the numbers and figures derived from StatsBomb
+data (`reports/`, the screenshots, the article), or the Wikipedia tables.
