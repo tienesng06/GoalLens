@@ -1,5 +1,37 @@
 name: goallens
 
+# Airflow is optional: profile "airflow", started by `make airflow-up`. Its variables have no
+# ${VAR:?}: Compose reads the whole file even when the profile is off, so that would break `make up`.
+x-airflow: &airflow
+  image: goallens-airflow
+  pull_policy: never
+  profiles: [airflow]
+  user: "${AIRFLOW_UID:-50000}:0"
+  # SCOPE, TRAIN_SCOPE and the rest come from the file Make reads, so both run the same thing.
+  env_file: .env
+  environment:
+    # Inside the network the database is db:5432, whatever .env says for the host.
+    POSTGRES_HOST: db
+    POSTGRES_PORT: "5432"
+    DATA_ROOT: /opt/goallens/data
+    MODEL_DIR: /opt/goallens/models
+    AIRFLOW__CORE__EXECUTOR: LocalExecutor
+    AIRFLOW__CORE__PARALLELISM: "2"
+    AIRFLOW__CORE__DAGS_FOLDER: /opt/goallens/airflow/dags
+    # Nothing is scheduled, so a new DAG can be triggered at once.
+    AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: "false"
+    AIRFLOW__CORE__EXECUTION_API_SERVER_URL: http://airflow-apiserver:8080/execution/
+    AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg://airflow:${AIRFLOW_DB_PASSWORD:-}@airflow-db/airflow
+    AIRFLOW__API__SECRET_KEY: ${AIRFLOW_API_SECRET:-}
+    AIRFLOW__API_AUTH__JWT_SECRET: ${AIRFLOW_JWT_SECRET:-}
+  volumes:
+    - ./data:/opt/goallens/data
+    - ./models:/opt/goallens/models
+    - airflow-logs:/opt/airflow/logs
+  depends_on:
+    db: {condition: service_healthy}
+    airflow-init: {condition: service_completed_successfully}
+
 services:
   db:
     image: postgres:16
@@ -22,5 +54,56 @@ services:
       timeout: 3s
       retries: 30
 
+  airflow-db: # Airflow's own metadata, never the GoalLens database
+    image: postgres:16
+    profiles: [airflow]
+    environment:
+      POSTGRES_DB: airflow
+      POSTGRES_USER: airflow
+      POSTGRES_PASSWORD: ${AIRFLOW_DB_PASSWORD:-}
+    volumes:
+      - airflow-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U airflow"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  airflow-init:
+    <<: *airflow
+    command: db migrate
+    depends_on:
+      airflow-db: {condition: service_healthy}
+
+  airflow-apiserver:
+    <<: *airflow
+    command: api-server
+    ports:
+      # Localhost only. 8080 is taken by `make dbt-docs`.
+      - "127.0.0.1:8081:8080"
+    healthcheck: &airflow-health
+      test: ["CMD", "curl", "--fail", "--silent", "http://localhost:8080/api/v2/monitor/health"]
+      interval: 60s
+      timeout: 20s
+      retries: 3
+      start_period: 90s
+      start_interval: 5s
+
+  airflow-scheduler:
+    <<: *airflow
+    command: scheduler
+    healthcheck:
+      <<: *airflow-health
+      test: ["CMD", "airflow", "jobs", "check", "--job-type", "SchedulerJob", "--local"]
+
+  airflow-dag-processor:
+    <<: *airflow
+    command: dag-processor
+    healthcheck:
+      <<: *airflow-health
+      test: ["CMD", "airflow", "jobs", "check", "--job-type", "DagProcessorJob", "--local"]
+
 volumes:
   db-data:
+  airflow-db-data:
+  airflow-logs:

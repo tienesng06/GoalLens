@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := help
-.PHONY: help setup up down migrate extract load transform score marts pipeline train dbt-docs app lint format test
+.PHONY: help setup up down airflow-up airflow-down migrate extract load transform score marts pipeline train dbt-docs app lint format test
 
 help: ## Show available commands
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "%-10s %s\n", $$1, $$2}'
@@ -14,8 +14,22 @@ setup: .env ## Install dependencies and git hooks
 up: .env ## Start PostgreSQL and wait until it is healthy
 	docker compose up -d --wait db
 
-down: ## Stop PostgreSQL (data is kept)
-	docker compose down
+down: ## Stop PostgreSQL and Airflow (data is kept)
+	docker compose --profile airflow down
+
+airflow-up: .env ## Build the image from the last commit and start Airflow on http://localhost:8081
+	@for name in AIRFLOW_DB_PASSWORD AIRFLOW_JWT_SECRET AIRFLOW_API_SECRET; do \
+		grep -q "^$$name=." .env || printf '\n%s=%s\n' $$name $$(openssl rand -hex 32) >> .env; \
+	done
+	@git diff --quiet HEAD || echo "Uncommitted changes are not in the image."
+	git archive HEAD | docker build --tag goallens-airflow \
+		--label goallens.commit=$$(git rev-parse HEAD) --file docker/airflow/Dockerfile -
+	mkdir -p data models
+	docker compose --profile airflow up --detach --wait
+	@echo "User: admin. Password: docker compose logs airflow-apiserver | grep Password"
+
+airflow-down: ## Stop Airflow only (its history is kept)
+	docker compose --profile airflow stop airflow-apiserver airflow-scheduler airflow-dag-processor airflow-db
 
 migrate: .env ## Apply database migrations
 	uv run alembic upgrade head

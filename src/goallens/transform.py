@@ -22,7 +22,7 @@ from goallens.load import pipeline_lock
 
 logger = logging.getLogger(__name__)
 
-# shortcut: assumes a source checkout (repo root above src/); M5 sets it for the Airflow image.
+# Needs dbt/ next to src/, as in a source checkout; the Airflow image keeps the same layout.
 DBT_PROJECT = Path(__file__).parents[2] / "dbt" / "goallens"
 RUN_RESULTS = DBT_PROJECT / "target" / "run_results.json"
 MANIFEST = DBT_PROJECT / "target" / "manifest.json"
