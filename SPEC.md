@@ -341,6 +341,8 @@ Each decision gets a short record in `docs/decisions/` (context → decision →
 5. dbt for SQL transformations; Alembic for Python-written schemas; ownership split as §5.3.
 6. Airflow DAGs call the CLI; logic stays in the package.
 7. Batch scoring instead of on-the-fly scoring in the dashboard.
+8. `fact_events` rebuilt in full, not incremental: 23–37 s measured, threshold 60 s (M5).
+9. The test set opened once, and `TRAIN_SCOPE` separate from `SCOPE`.
 
 ---
 
@@ -883,6 +885,8 @@ goallens/
 ├── migrations/versions/            # meta, raw, ml schemas
 ├── docs/
 │   ├── decisions/                  # ADRs (§5.4)
+│   ├── articles/                   # published analysis, with the SQL behind its numbers
+│   ├── img/                        # screenshots and figures of the README and the article
 │   ├── modules/                    # one learning document per milestone, in Vietnamese (§15)
 │   └── source_semantics.md         # §4, kept in sync with tests
 ├── src/goallens/
@@ -921,7 +925,8 @@ goallens/
 │   ├── components/{common,pitch,theme}.py
 │   ├── assets/                     # logos (§3.2)
 │   └── views/                      # one file per page; not pages/, see streamlit_app.py
-├── scripts/fetch_official_table.py # run by hand: official league table → dbt seed
+├── LICENSE                         # MIT for the code; lists what it does not cover
+├── scripts/                        # run by hand: official league table → dbt seed; article figures
 ├── data/landing/                   # git-ignored
 ├── models/                         # git-ignored artifacts
 ├── reports/{figures/,experiments.md,evaluation.md}
@@ -1047,9 +1052,9 @@ league's entry (revision, team names) in `scripts/fetch_official_table.py`. Addi
 
 ### M6 — Delivery
 **Deliverables:** README (architecture diagram, setup, run, attribution, limitations), ADRs,
-screenshots or a short demo, a short English
-analysis article built on the club and league marts (Leicester City 2015/16: chance quality or
-overperformance?), `dbt docs` snapshot, future-work section.
+screenshots, a dark theme for the dashboard, a short English analysis article built on the club and
+league marts (Leicester City 2015/16: chance quality or overperformance?), future-work section, and a
+`dbt docs` snapshot: one static file attached to the GitHub release `v1.0`, not kept in git.
 **Acceptance:** a developer reproduces extraction → dashboard from a clean machine using the
 README alone.
 
