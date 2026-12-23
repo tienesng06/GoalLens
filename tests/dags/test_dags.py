@@ -51,3 +51,4 @@ def test_the_dags_run_by_hand_and_one_at_a_time(dagbag):
     for dag in dagbag.dags.values():
         assert dag.schedule is None
         assert dag.max_active_runs == 1
+        assert not dag.is_paused_upon_creation
