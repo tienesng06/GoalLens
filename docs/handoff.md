@@ -3,7 +3,7 @@
 Current state of the project for a new session. Rules for this file are in
 [CLAUDE.md](../CLAUDE.md#handoff-file).
 
-**Last updated:** 2026-12-23, M6 part B in progress
+**Last updated:** 2026-12-23, M6 part B finished, waiting for review
 
 ## Milestones
 
@@ -20,14 +20,16 @@ Current state of the project for a new session. Rules for this file are in
 ## In progress
 
 M6, [plan](plans/m6.md), approved. Three parts, each reviewed before the next: **A** dashboard, **B**
-documents, **C** clean machine and security. Part B is being
-written.
+documents, **C** clean machine and security. Parts A and B are done; **part C waits for the review of B**.
 
-- Done in part A: both logos, the dark theme (`app/components/theme.py`), the DAG assertion.
-  `make lint` and all 264 tests pass, `make test-dags`: 4. In Chrome, 7 pages × 2 themes × 390, 1280 and
-  1920 px: no error, no sideways scroll; one rerun per theme change, none when idle.
-- The GoalLens logo is approved and shown on every page. The reviewer found no dashboard error at `5cfd354`;
-  what was added after it is reviewed together with part B.
+- Part A: both logos, the dark theme (`app/components/theme.py`), the DAG assertion. The reviewer found no
+  dashboard error at `5cfd354`. `ca2cfdb` came after it: the GoalLens logo and two stricter tests. It is
+  reviewed together with part B. `make lint` and 264 tests pass, `make test-dags`: 4.
+- Part B: README, [LICENSE](../LICENSE), nine [decisions](decisions), the [Leicester article](articles/leicester_2015_16.md)
+  with its SQL and figures, images in `docs/img`, [06_delivery.md](modules/06_delivery.md).
+- For part C: the README's "about 5 GB of disk" is an estimate, to be replaced by the measured size and times.
+- The dbt docs file is not in git. The commands that make it are in 06_delivery.md, section 3. It is attached to the
+  release `v1.0` only after part C is reviewed and the owner agrees.
 
 ## Data on the main database
 
@@ -63,14 +65,16 @@ because it counts distinct wrong values. Both are in `core.flagged_events`.
   `dbt/goallens/target/`; the reviewer uses its own clone.
 - `assert_full_teams_play_eleven_times_duration` covers 599 of 760 team-matches. The 161 with a
   dismissal or a Player Off rely on the other minutes tests and the hand calculations.
-- SPEC §3.2 is not met until the README shows the StatsBomb logo too (M6 plan, B1).
 - `follow_theme` is JavaScript, and no automatic test runs it. CI checks that every page mounts it,
-  that both themes give the same numbers, and that charts use only their theme's colours. After changing it or upgrading Streamlit, switch the theme in a browser and check that
-  the charts follow and that the page does not keep rerunning.
+  that both themes give the same numbers, and that charts use only their theme's colours. After changing
+  it or upgrading Streamlit, switch the theme in a browser and check that the charts follow and that the
+  page does not keep rerunning.
 - Streamlit remembers a theme chosen in the menu per page address, so opening another page by its address
   follows the system again.
 - The dashboard warns that a transform is due after every successful load that is newer than the
   build, even one that loaded nothing new.
+- The images in `docs/img` and the numbers in the article are copies. After a change of model or data, run the
+  article's SQL and `scripts/leicester_figures.py` again and retake the screenshots.
 - The scatter labels on League Analysis can overlap where clubs are close (most of the
   middle of Ligue 1); the table below the charts has the values.
 - No loaded season is `sparse`: that path is tested on synthetic data only.
