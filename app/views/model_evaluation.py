@@ -13,8 +13,10 @@ from components.common import (
     GREY,
     INK,
     ORANGE,
+    in_scope,
     loaded_seasons,
     read,
+    season_names,
     show_table,
     xg_label,
     xg_note,
@@ -269,10 +271,14 @@ def show_penalties() -> None:
         f"{p['goals']}/{p['shots']} = **{p['goals'] / p['shots']:.3f}** "
         f"(CI 95%: {interval(low, high, 3)}), một mẫu nhỏ."
     )
-    if source == version:
-        used = next(read(repository.penalties).itertuples())
+    # Only the seasons the model learned from: it is not measured on the others.
+    seasons = loaded_seasons()
+    seasons = seasons[in_scope(seasons, model["training_scope"])]
+    if source == version and not seasons.empty:
+        used = next(read(repository.penalties, model["training_scope"]).itertuples())
+        names = ", ".join(season_names(seasons))
         st.markdown(
-            f"Trong số liệu đang hiển thị, {used.shots} penalty nhận {used.xg:.1f} xG và có "
+            f"Trên {names}, {used.shots} penalty nhận {used.xg:.1f} xG và có "
             f"{used.goals} bàn, nên bàn − xG có penalty lệch {used.goals - used.xg:+.1f} chỉ vì tỉ "
             "lệ này. npxG và bàn không penalty − npxG không bị ảnh hưởng."
         )

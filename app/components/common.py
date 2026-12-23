@@ -146,8 +146,14 @@ def xg_label(source: str | None) -> str:
     return f"xG (mô hình {source})"
 
 
-def _names(seasons: pd.DataFrame) -> list[str]:
+def season_names(seasons: pd.DataFrame) -> list[str]:
     return (seasons["competition_name"] + " " + seasons["season_name"]).tolist()
+
+
+def in_scope(seasons: pd.DataFrame, scope: list[str]) -> pd.Series:
+    """Which of the seasons are in a model's training scope, e.g. ["2:27"]."""
+    keys = seasons["competition_id"].astype(str) + ":" + seasons["season_id"].astype(str)
+    return keys.isin(scope)
 
 
 def xg_note_text(learned: list[str], unseen: list[str]) -> str:
@@ -173,9 +179,8 @@ def xg_note(source: str | None, seasons: pd.DataFrame) -> None:
     if source in (None, "statsbomb"):
         return
     models = read(repository.models).set_index("model_version")
-    keys = seasons["competition_id"].astype(str) + ":" + seasons["season_id"].astype(str)
-    learned = keys.isin(models.loc[source, "training_scope"])
-    st.caption(xg_note_text(_names(seasons[learned]), _names(seasons[~learned])))
+    learned = in_scope(seasons, models.loc[source, "training_scope"])
+    st.caption(xg_note_text(season_names(seasons[learned]), season_names(seasons[~learned])))
 
 
 def show_missing_matches(competition_id: int, season_id: int) -> None:
@@ -191,7 +196,7 @@ def show_missing_matches(competition_id: int, season_id: int) -> None:
 
 def pick_season(seasons: pd.DataFrame) -> pd.Series:
     """The chosen row of a table with competition_name and season_name."""
-    labels = dict(zip(seasons.index, _names(seasons), strict=True))
+    labels = dict(zip(seasons.index, season_names(seasons), strict=True))
     chosen = st.selectbox("Mùa giải", seasons.index, format_func=labels.get)
     return seasons.loc[chosen]
 

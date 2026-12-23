@@ -153,7 +153,9 @@ def test_every_page_names_the_model_once_the_marts_use_it(built, engine, setting
     app = run_page("match_explorer.py")
     assert {f"xG (mô hình {VERSION})", "xG (StatsBomb)"} <= set(app.dataframe[0].value.columns)
     # One penalty in the fixtures, scored, given 0.75.
-    assert "1 penalty nhận 0.8 xG và có 1 bàn" in words(run_page(PAGE).markdown)
+    assert "Trên Premier League 2015/2016, 1 penalty nhận 0.8 xG và có 1 bàn" in words(
+        run_page(PAGE).markdown
+    )
 
 
 def test_pages_say_that_the_model_has_not_seen_a_league(built, engine):
@@ -189,20 +191,50 @@ def test_the_note_follows_the_model_the_marts_use_not_the_active_one(built, engi
     assert NOTE not in page
 
 
-def test_overview_names_the_seen_and_the_unseen_seasons(built, engine):
-    update(engine, "training_scope = CAST(:s AS jsonb)", s=json.dumps(["2:27"]))
+@pytest.fixture
+def z_league(built, engine):
+    """The fixture season once more as competition 99, with the same season_id and one penalty."""
     with engine.begin() as conn:
+        for table in ("mart_coverage", "mart_match_shots"):
+            conn.execute(text(f"CREATE TEMP TABLE z ON COMMIT DROP AS SELECT * FROM marts.{table}"))
+            conn.execute(text("DELETE FROM z WHERE competition_id <> 2"))
+            conn.execute(text("UPDATE z SET competition_id = 99"))
+            conn.execute(text(f"INSERT INTO marts.{table} SELECT * FROM z"))
+            conn.execute(text("DROP TABLE z"))
         conn.execute(
-            text("CREATE TEMP TABLE another ON COMMIT DROP AS SELECT * FROM marts.mart_coverage")
+            text(
+                "UPDATE marts.mart_coverage SET competition_name = 'Z League' "
+                "WHERE competition_id = 99"
+            )
         )
-        conn.execute(text("DELETE FROM another WHERE matches_loaded = 0"))
-        conn.execute(text("UPDATE another SET competition_id = 99, competition_name = 'Z League'"))
-        conn.execute(text("INSERT INTO marts.mart_coverage SELECT * FROM another"))
-    try:
-        forget()
-        note = words(run_page("overview.py").caption)
-    finally:
-        with engine.begin() as conn:
-            conn.execute(text("DELETE FROM marts.mart_coverage WHERE competition_id = 99"))
+    forget()
+    yield
+    with engine.begin() as conn:
+        for table in ("mart_coverage", "mart_match_shots"):
+            conn.execute(text(f"DELETE FROM marts.{table} WHERE competition_id = 99"))
+
+
+@pytest.mark.parametrize(
+    ("scope", "sentence"),
+    [
+        (["2:27"], "Trên Premier League 2015/2016, 1 penalty nhận 0.8 xG và có 1 bàn"),
+        (["11:27"], None),  # not loaded
+    ],
+)
+def test_the_penalty_total_covers_only_the_training_scope(z_league, engine, scope, sentence):
+    update(engine, "training_scope = CAST(:s AS jsonb)", s=json.dumps(scope))
+    forget()
+    shown = words(run_page(PAGE).markdown)
+    assert "Mỗi quả nhận tỉ lệ thành bàn" in shown
+    if sentence:
+        assert sentence in shown
+    else:
+        assert "penalty nhận" not in shown
+
+
+def test_overview_names_the_seen_and_the_unseen_seasons(z_league, engine):
+    update(engine, "training_scope = CAST(:s AS jsonb)", s=json.dumps(["2:27"]))
+    forget()
+    note = words(run_page("overview.py").caption)
     assert "số trận của Premier League 2015/2016, và" in note
     assert "chưa học trận nào của Z League 2015/2016, và" in note

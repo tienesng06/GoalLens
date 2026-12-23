@@ -809,7 +809,8 @@ Every page shows the StatsBomb attribution.
    listed as unavailable, with the reason.
 6. **Model Evaluation** — baseline vs model vs StatsBomb benchmark, reliability diagram, ROC curve,
    error analysis, training scope, split cutoffs, model version, use of the test set, and what the
-   penalty rate does to goals − xG. Test metrics come from the registry only, never from the marts.
+   penalty rate does to goals − xG in the seasons the model learned from, never in others. Test
+   metrics come from the registry only, never from the marts.
 7. **Data Quality** — latest run status, row counts, rejected records by reason, dbt test results,
    schema-drift warnings. This page exposes the engineering work.
 8. **Shot xG Calculator (optional)** — inputs limited to the active model's features; uses the shared

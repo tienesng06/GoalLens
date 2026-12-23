@@ -73,10 +73,6 @@ say so.
 - The scatter labels on League Analysis can overlap where clubs are close (most of the
   middle of Ligue 1); the table below the charts has the values.
 - No loaded season is `sparse`: that path is tested on synthetic data only.
-- **Owner to decide:** the "Penalty" text on Model Evaluation compares goals with the model's xG over
-  every loaded season, so since A6 it is a result on leagues where the model must not be measured.
-  Limiting it to the training scope changes `repository.penalties` and the page. The number was seen
-  once while checking the page; use it to choose nothing.
 - On Player Analysis at 1280 px the label "xG (mô hình …)" is cut off.
 
 ## Check the state

@@ -175,15 +175,17 @@ def models(engine: Engine) -> pd.DataFrame:
     )
 
 
-def penalties(engine: Engine) -> pd.DataFrame:
-    """One row: penalties in the marts, their goals and the xG they were given."""
+def penalties(engine: Engine, scope: list[str]) -> pd.DataFrame:
+    """One row: penalties of the seasons in a training scope ("2:27"), their goals and their xG."""
     return _read(
         engine,
         """
         SELECT count(*) AS shots, count(*) FILTER (WHERE is_goal) AS goals,
             coalesce(sum(xg), 0)::float8 AS xg
-        FROM marts.mart_match_shots WHERE is_penalty
+        FROM marts.mart_match_shots
+        WHERE is_penalty AND competition_id || ':' || season_id = ANY(:scope)
         """,
+        scope=scope,
     )
 
 
