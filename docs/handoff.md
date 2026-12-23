@@ -3,7 +3,7 @@
 Current state of the project for a new session. Rules for this file are in
 [CLAUDE.md](../CLAUDE.md#handoff-file).
 
-**Last updated:** 2026-12-22, M5 tasks A1–A5 and B1 finished
+**Last updated:** 2026-12-23, review of 85490d9 fixed, before A6
 
 ## Milestones
 
@@ -30,7 +30,8 @@ owner before part C.
 | A4 Official tables and missing matches | Done |
 | A5 Dashboard for several leagues | Done |
 | B1 `shm_size`, Premier League snapshot, first measurement | Done: 236 tests |
-| A6 Load the other leagues | Next, waits for disk space |
+| Review of `85490d9` | Fixed: order of pitch changes, tests for 7 missed mistakes, "1. Bundesliga" shown as a list. 245 tests |
+| A6 Load the other leagues | Next, when the owner says so. Expected numbers: plan, section 8 |
 
 B1 on PL 2015/16, median of 3 runs: extract 0.3 s, load 2.5 s, transform 13.1 s, score 1.9 s,
 marts 3.5 s; `fact_events` 6.0 s (46% of transform, limit 60 s and 1/3). Shared memory peaked at
@@ -38,7 +39,9 @@ marts 3.5 s; `fact_events` 6.0 s (46% of transform, limit 60 s and 1/3). Shared 
 the core tables compared is the same as before M5. Seeds are now rebuilt on every run
 (`+full_refresh`): without it a new seed column broke `make transform` on an existing database.
 
-A6 waits for the owner to free disk space (about 25 GB needed).
+A6 needs about 25 GB free and the owner's word that the clean-up is finished. "Adding a league is
+configuration only" was not met at the first try: La Liga match 3825739 needed a fix in
+`int_pitch_changes.sql` ([M2 doc](modules/02_staging_core.md)). The M5 module document must say so.
 
 ## Known limits and open questions
 

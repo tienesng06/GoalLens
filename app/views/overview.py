@@ -56,8 +56,9 @@ show_table(
 )
 partial = seasons[seasons["coverage_class"] != "full"]
 for season in partial.itertuples():
+    # Bold, or Markdown reads "1. Bundesliga" as a numbered list.
     st.warning(
-        f"{season.competition_name} {season.season_name} không đủ trận "
+        f"**{season.competition_name} {season.season_name}** không đủ trận "
         f"(`{season.coverage_class}`): không có phân tích giải đấu."
     )
 not_loaded = len(read(repository.coverage)) - len(seasons)

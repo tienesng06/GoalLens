@@ -5,6 +5,7 @@ st.navigation because the page files are not in a folder named pages/ (see app/s
 The frame's messages are also tested on a small page of their own.
 """
 
+import re
 from pathlib import Path
 
 import pytest
@@ -174,8 +175,29 @@ def test_a_sparse_season_shows_player_shots_but_no_season_totals(built):
 def test_club_and_league_pages_say_why_a_season_is_missing(built, name):
     app = run_page(name)
     assert "Chưa có mùa nào đủ trận" in app.info[0].value
-    assert "Premier League 2015/2016 không khả dụng: quá ít trận" in app.info[1].value
+    assert "**Premier League 2015/2016** không khả dụng: quá ít trận" in app.info[1].value
     assert not app.selectbox
+
+
+@pytest.mark.parametrize(
+    ("name", "kind"),
+    [("overview.py", "warning"), ("club_analysis.py", "info"), ("league_analysis.py", "info")],
+)
+def test_a_league_name_that_starts_with_a_number_is_not_a_list(built, engine, name, kind):
+    """Markdown turns "1. Bundesliga" at the start of a message into a numbered list."""
+    rename = text(
+        "UPDATE marts.mart_coverage SET competition_name = :name WHERE matches_loaded > 0"
+    )
+    with engine.begin() as conn:
+        conn.execute(rename, {"name": "1. Bundesliga"})
+    try:
+        forget()
+        messages = [m.value for m in getattr(run_page(name), kind) if "Bundesliga" in m.value]
+    finally:
+        with engine.begin() as conn:
+            conn.execute(rename, {"name": "Premier League"})
+    assert len(messages) == 1
+    assert not re.match(r"\s*\d+[.)]\s", messages[0])
 
 
 def test_data_quality_shows_every_test(built, engine):
@@ -244,8 +266,10 @@ def test_pages_name_the_matches_the_source_lacks(full_season, engine):
     for name in names:
         assert "Nguồn dữ liệu thiếu" not in words(run_page(name).warning)
     with engine.begin() as conn:
+        # The last two are of another league and another season: they must not show here.
         conn.exec_driver_sql(
-            "INSERT INTO marts.mart_missing_matches VALUES (2, 27, 'Away FC', 'Home FC', 1, 2)"
+            "INSERT INTO marts.mart_missing_matches VALUES (2, 27, 'Away FC', 'Home FC', 1, 2), "
+            "(7, 27, 'Other FC', 'Else FC', 0, 0), (2, 28, 'Later FC', 'Else FC', 0, 0)"
         )
     try:
         forget()
@@ -264,7 +288,12 @@ def test_league_page_compares_leagues_without_xg(full_season, engine):
                 "CREATE TEMP TABLE another ON COMMIT DROP AS SELECT * FROM marts.mart_league_season"
             )
         )
-        conn.execute(text("UPDATE another SET competition_id = 99, competition_name = 'Z League'"))
+        conn.execute(
+            text(
+                "UPDATE another SET competition_id = 99, competition_name = 'Z League', "
+                "home_win_rate = 0.5, draw_rate = 0.3, away_win_rate = 0.2"
+            )
+        )
         conn.execute(text("INSERT INTO marts.mart_league_season SELECT * FROM another"))
     try:
         forget()
@@ -275,6 +304,8 @@ def test_league_page_compares_leagues_without_xg(full_season, engine):
     compared = app.dataframe[-1].value
     assert compared["Giải"].tolist() == ["Premier League", "Z League"]
     assert compared["Chuyển hóa (%)"].round(1).tolist() == [66.7, 66.7]
+    outcomes = compared[["Thắng nhà (%)", "Hòa (%)", "Thắng khách (%)"]]
+    assert outcomes.iloc[1].tolist() == [50, 30, 20]
     assert not [name for name in compared if "xg" in name.lower()]
 
 

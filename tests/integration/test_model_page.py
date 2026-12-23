@@ -165,3 +165,44 @@ def test_pages_say_that_the_model_has_not_seen_a_league(built, engine):
         assert NOTE not in page, name
         unseen = "chưa học trận nào của Premier League 2015/2016" in page
         assert unseen == (name != "data_quality.py"), name
+
+
+def test_the_note_follows_the_model_the_marts_use_not_the_active_one(built, engine):
+    """The marts still use VERSION, which has not seen the fixture season; the active model has."""
+    with engine.begin() as conn:
+        conn.execute(text("UPDATE ml.model_registry SET is_active = false"))
+        register(conn, "logreg-newer", active=True)
+        conn.execute(
+            text(
+                "UPDATE ml.model_registry SET training_scope = '[\"2:27\"]' "
+                "WHERE model_version = 'logreg-newer'"
+            )
+        )
+    try:
+        forget()
+        page = everything(run_page("league_analysis.py"))
+    finally:
+        with engine.begin() as conn:
+            conn.execute(text("DELETE FROM ml.model_registry WHERE model_version = 'logreg-newer'"))
+            conn.execute(text("UPDATE ml.model_registry SET is_active = true"))
+    assert "chưa học trận nào của Premier League 2015/2016" in page
+    assert NOTE not in page
+
+
+def test_overview_names_the_seen_and_the_unseen_seasons(built, engine):
+    update(engine, "training_scope = CAST(:s AS jsonb)", s=json.dumps(["2:27"]))
+    with engine.begin() as conn:
+        conn.execute(
+            text("CREATE TEMP TABLE another ON COMMIT DROP AS SELECT * FROM marts.mart_coverage")
+        )
+        conn.execute(text("DELETE FROM another WHERE matches_loaded = 0"))
+        conn.execute(text("UPDATE another SET competition_id = 99, competition_name = 'Z League'"))
+        conn.execute(text("INSERT INTO marts.mart_coverage SELECT * FROM another"))
+    try:
+        forget()
+        note = words(run_page("overview.py").caption)
+    finally:
+        with engine.begin() as conn:
+            conn.execute(text("DELETE FROM marts.mart_coverage WHERE competition_id = 99"))
+    assert "số trận của Premier League 2015/2016, và" in note
+    assert "chưa học trận nào của Z League 2015/2016, và" in note

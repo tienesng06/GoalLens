@@ -211,8 +211,9 @@ def show_unavailable(available: pd.DataFrame) -> None:
     keys = set(zip(available["competition_id"], available["season_id"], strict=True))
     for season in loaded_seasons().itertuples():
         if (season.competition_id, season.season_id) not in keys:
+            # Bold, or Markdown reads "1. Bundesliga" as a numbered list.
             st.info(
-                f"{season.competition_name} {season.season_name} không khả dụng: "
+                f"**{season.competition_name} {season.season_name}** không khả dụng: "
                 f"{UNAVAILABLE[season.coverage_class]} ({season.matches_loaded} trận đã nạp)."
             )
 
