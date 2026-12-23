@@ -2,7 +2,7 @@
 .PHONY: help setup up down airflow-up airflow-down migrate extract load transform score marts pipeline train dbt-docs app lint format test test-dags
 
 help: ## Show available commands
-	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "%-10s %s\n", $$1, $$2}'
+	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "%-12s %s\n", $$1, $$2}'
 
 .env:
 	cp .env.example .env

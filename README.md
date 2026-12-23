@@ -3,12 +3,12 @@
 A football data platform on PostgreSQL. It ingests StatsBomb open event data, models it into a
 tested warehouse, and uses that warehouse for an expected goals (xG) model and a dashboard.
 
-**Status:** Milestone 5 of 6 in progress. Five 2015/16 leagues (1,551 matches, 5.44 M events, 38,728
+**Status:** Milestone 5 of 6 complete. Five 2015/16 leagues (1,551 matches, 5.44 M events, 38,728
 shots) load from one setting, are modelled with dbt into tested staging, core and mart layers, scored
-by GoalLens' own xG model, and shown in a seven-page dashboard. The computed tables of the Premier
-League, La Liga and Serie A match the official ones, and so does Ligue 1 once the three matches the
-source lacks are added. The Bundesliga has one club's matches only. See [SPEC.md](SPEC.md) for the
-full design and roadmap.
+by GoalLens' own xG model, and shown in a seven-page dashboard. The pipeline runs with Make or with
+Airflow. The computed tables of the Premier League, La Liga and Serie A match the official ones, and
+so does Ligue 1 once the three matches the source lacks are added. The Bundesliga has one club's
+matches only. See [SPEC.md](SPEC.md) for the full design and roadmap.
 
 The model is a logistic regression, measured once on the last 57 matches of the season. It is clearly
 better than a constant goal rate and not as good as StatsBomb's own xG:
@@ -83,10 +83,31 @@ uv run goallens model activate <version>
 make score marts                             # use it
 ```
 
-The model learns from `TRAIN_SCOPE`, whatever else `SCOPE` loads. The same data, parameters and packages give the same version, so `make train` on a fresh clone gives
-the model described above; its artifact is not in the repository. `evaluate` refuses a second
+The model learns from `TRAIN_SCOPE`, whatever else `SCOPE` loads. The same data, parameters and
+packages give the same version, so `make train` on a fresh clone gives the model described above; its artifact is not in the repository. `evaluate` refuses a second
 version on test matches that were already used, and code with uncommitted changes. `uv run goallens
 model experiment` tries optional features on the validation matches only.
+
+## Run it with Airflow (optional)
+
+```bash
+make airflow-up    # build the image from the last commit, start Airflow on http://localhost:8081
+make test-dags     # check the DAGs with a real Airflow; needs no database
+make airflow-down  # stop Airflow only
+```
+
+Run `make migrate` first. The user is `admin`; `docker compose logs airflow-apiserver | grep Password`
+shows the generated password. Trigger `goallens_pipeline` on the page: it runs the same five commands
+as `make pipeline`, for the same `SCOPE`, and gives the same tables. Nothing is scheduled, because the
+source commit is pinned. `goallens_train` registers a model, inactive; evaluating and activating it stay
+manual, outside Airflow.
+
+- The first `make airflow-up` writes three generated secrets to `.env`. The page is reachable from this
+  machine only.
+- The image (2.4 GB) holds committed code only. After a commit or a change in `.env`, run
+  `make airflow-up` again.
+- Airflow reads and writes `./data` and `./models`, whatever `DATA_ROOT` and `MODEL_DIR` say.
+- On Linux, add `AIRFLOW_UID=<output of id -u>` to `.env` first, so that it can write to them.
 
 ## Dashboard
 

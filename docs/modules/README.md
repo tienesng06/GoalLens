@@ -11,6 +11,7 @@ và có test.
 | [02_staging_core.md](02_staging_core.md) | dbt staging và core, số phút thi đấu, gắn cờ dữ liệu, `dq_results` | Xong |
 | [03_marts_dashboard.md](03_marts_dashboard.md) | Marts, đối chiếu bảng chính thức, dashboard 6 trang | Xong |
 | [04_features_model.md](04_features_model.md) | Feature, mô hình xG, đánh giá trên tập test, registry, chấm điểm theo lô | Xong |
+| [05_airflow_leagues.md](05_airflow_leagues.md) | Thêm bốn giải 2015/16, đo hiệu năng, Airflow | Xong |
 
 ## Cấu trúc chung của mỗi file
 

@@ -3,7 +3,7 @@
 Current state of the project for a new session. Rules for this file are in
 [CLAUDE.md](../CLAUDE.md#handoff-file).
 
-**Last updated:** 2026-12-23, A6 and B2 finished, before part C
+**Last updated:** 2026-12-23, M5 finished, waiting for the reviewer
 
 ## Milestones
 
@@ -14,32 +14,16 @@ Current state of the project for a new session. Rules for this file are in
 | M2 Staging and core | Done, reviewed | [02_staging_core.md](modules/02_staging_core.md), plan [plans/m2.md](plans/m2.md). `make lint test`: 72 tests. `make transform` on PL 2015/16: 145 pass, 1 warn (the off-pitch corner goal); 760/760 scores reconcile; PL `full` |
 | M3 Marts and dashboard v1 | Done, reviewed | [03_marts_dashboard.md](modules/03_marts_dashboard.md), plan [plans/m3.md](plans/m3.md). `make lint test`: 129 tests. `make transform` on PL 2015/16: 214 pass, 1 warn (the same off-pitch goal); 20/20 clubs match the official table |
 | M4 Features, models, scoring | Done, reviewed at fbcaaf9 | [04_features_model.md](modules/04_features_model.md), plan [plans/m4.md](plans/m4.md), [evaluation.md](../reports/evaluation.md). `make lint test`: 210 tests. `make pipeline` on PL 2015/16: transform 171 pass, 1 warn; 9,908 shots scored; marts 69 pass. `logreg-7a06c100e7bb` is active: test log loss 0.2807, baseline 0.3271, StatsBomb 0.2688 |
-| M5 Orchestration, leagues, scale | In progress | Plan [plans/m5.md](plans/m5.md) |
+| M5 Orchestration, leagues, scale | Done, part C waits for review | [05_airflow_leagues.md](modules/05_airflow_leagues.md), plan [plans/m5.md](plans/m5.md). `make lint test`: 248 tests; `make test-dags`: 4. Five leagues: transform 178 pass, 2 warn; marts 73 pass. Every table has the same checksum after `make pipeline` and after the DAG. No incremental model: `fact_events` takes 23–37 s, the threshold was 60 s |
 | M6 | Not started | SPEC §15 |
 
 ## In progress
 
-M5, by the approved [plan](plans/m5.md). Order: A1–A5, B1, A6, B2, then report and wait for the
-owner before part C.
+Nothing. M6 starts after the review of M5 and the owner's go-ahead, in a new conversation.
 
-| Task | State |
-|---|---|
-| A1 Plan saved | Done |
-| A2 `TRAIN_SCOPE` | Done |
-| A3 Ranking rule per league | Done |
-| A4 Official tables and missing matches | Done |
-| A5 Dashboard for several leagues | Done |
-| B1 `shm_size`, Premier League snapshot, first measurement | Done |
-| Review of `85490d9` | Fixed in `c83ff04`, `17986af`; approved |
-| A6 Load the other leagues | Done, configuration only. `make transform`: 178 pass, 2 warn; `make marts`: 73 pass; 245 tests |
-| B2 Second measurement | Done: no incremental model ([plan](plans/m5.md), section 3) |
-| Penalty text and xG label | Done: `56259a3`, `e4ab54f` |
-| C1 `load --trigger` | Done |
-| C2 Image, Compose, Make | Next |
-| C3 DAGs, tests, CI | |
-| C4 Acceptance, planted errors, documents | |
+## Data on the main database
 
-Loaded on the main database: Premier League, La Liga, Serie A (380 matches each) and Ligue 1 (377) are
+Premier League, La Liga, Serie A (380 matches each) and Ligue 1 (377) are
 `full`; the Bundesliga (34) is `single_club`. 5,436,699 events, 38,728 shots, database 6.5 GB, `data/`
 4.4 GB. Set `SCOPE=2:27,11:27,12:27,7:27,9:27` in `.env` to get the same.
 
@@ -47,10 +31,6 @@ The two warnings are accepted. `assert_matches_not_below_expected`: Ligue 1 lack
 `missing_matches`), the Bundesliga has one club only. `fact_shots_location_in_pitch`: two shots
 at x = 120.2, one in the Premier League (known since M2) and one in the Bundesliga; dbt prints 1
 because it counts distinct wrong values. Both are in `core.flagged_events`.
-
-"Adding a league is configuration only" was not met at the first try: La Liga match 3825739 needed a
-fix in `int_pitch_changes.sql` ([M2 doc](modules/02_staging_core.md)). The M5 module document must
-say so.
 
 ## Known limits and open questions
 
@@ -60,7 +40,12 @@ say so.
 - Artifacts are not in git. On a new machine `make train` gives the same version; with an empty
   registry it must also be evaluated before it can be activated. Repeating the evaluation of that same
   version chooses nothing, so it does not spend the test set.
-- Reproducing the model on another CPU is tested by simulation only.
+- Reproducing the model on another CPU is tested by simulation only. `train` in the Linux container gave
+  the same version, but it does not compare the new fit with an artifact that is already registered.
+- The model has never been measured on La Liga, Serie A, Ligue 1 or the Bundesliga, so that they can
+  still serve as test matches. Goals − xG there may be the model's error; decide nothing from it (M5
+  doc, section 4).
+- Airflow runs the image of the last `make airflow-up`, not the working directory.
 - The `goals` total printed by `goallens load` includes shootout goals. PL 2015/16 has none.
 - `dbt build` replaces a core table before its tests run; a failing test skips downstream models
   but does not restore the old table (M2 doc, section 3).
