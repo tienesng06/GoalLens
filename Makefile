@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := help
-.PHONY: help setup up down airflow-up airflow-down migrate extract load transform score marts pipeline train dbt-docs app lint format test
+.PHONY: help setup up down airflow-up airflow-down migrate extract load transform score marts pipeline train dbt-docs app lint format test test-dags
 
 help: ## Show available commands
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "%-10s %s\n", $$1, $$2}'
@@ -74,5 +74,12 @@ format: ## Fix style and formatting
 	uv run ruff check --fix .
 	uv run ruff format .
 
-test: .env ## Run all tests (needs `make up`)
+test: .env ## Run the unit and integration tests (needs `make up`)
 	uv run pytest
+
+# Airflow pins other versions than uv.lock, so it gets a temporary environment.
+AIRFLOW_VERSION = 3.4.1
+test-dags: ## Check the DAGs with a real Airflow (no database needed)
+	AIRFLOW_HOME=$$(mktemp -d) uvx --python 3.12 --with apache-airflow==$(AIRFLOW_VERSION) \
+		--constraints https://raw.githubusercontent.com/apache/airflow/constraints-$(AIRFLOW_VERSION)/constraints-3.12.txt \
+		pytest tests/dags

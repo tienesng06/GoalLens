@@ -41,7 +41,7 @@ build-backend = "hatchling.build"
 packages = ["src/goallens"]
 
 [tool.pytest.ini_options]
-testpaths = ["tests"]
+testpaths = ["tests/unit", "tests/integration"]  # tests/dags needs Airflow: make test-dags
 pythonpath = ["app"]  # streamlit run puts the entry point's directory on the path
 addopts = "-ra --import-mode=importlib"
 markers = ["integration: needs a running PostgreSQL server"]

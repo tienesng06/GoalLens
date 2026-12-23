@@ -625,38 +625,43 @@ build passed.
 - Airflow's metadata database is a separate PostgreSQL service, never the GoalLens database.
 - dbt runs in its own virtual environment inside the Airflow image, to avoid dependency conflicts.
   Start with `BashOperator`; astronomer-cosmos is an optional later improvement.
-- Pin the Airflow 3.x version in Milestone 0 and verify the required services for it
-  (api-server, scheduler, dag-processor) with `LocalExecutor`.
+- Airflow 3.4.1 with `LocalExecutor`: api-server, scheduler and dag-processor; no triggerer, since no
+  task is deferred. The page is on localhost:8081 only.
+- `make airflow-up` builds the image from `git archive HEAD` every time, so it runs committed code and
+  cannot contain `.env`, `data/` or `models/`; the last two are mounted. It writes the secrets Airflow
+  needs to `.env` when they are missing. The code in the image belongs to root.
 
 ### 9.2 DAG `goallens_pipeline`
 
-Parameters: list of `(competition_id, season_id)`; commit SHA from config. Schedule: manual, plus
-an optional weekly run to detect source updates.
+Triggered by hand, without parameters: the seasons come from `SCOPE`, as for Make. There is no
+schedule, because the source commit is pinned and a scheduled run would never find anything new. One
+run at a time (`max_active_runs = 1`). Only `extract` is retried, since it alone depends on the
+network. The lock is held per command, so another command can run between two tasks; `score` and
+`marts` then check which core build they read.
 
 ```text
-start_run
-  → extract            (manifest, diff, download changed files)
-  → load_raw           (replace-by-match, drift detection)
+extract                (manifest, diff, download changed files)
+  → load_raw           (goallens load --trigger airflow: replace-by-match, drift detection)
   → transform          (goallens transform: dbt build of staging, core, features + their
                         tests; results recorded in meta.dq_results even when it fails)
   → score_shots        (goallens score: active model → ml.shot_predictions; without an active model
                         it only deletes predictions of shots that no longer exist)
   → build_marts        (goallens marts: dbt build of the marts + every test on marts or ml)
-  → finish_run
 ```
 
 ### 9.3 DAG `goallens_train`
 
-Manual trigger only:
+Triggered by hand, one task:
 
 ```text
 train                (goallens train: split, fit on the training partition, validation metrics,
                       register inactive)
-  → evaluate         (goallens model evaluate <version>: the only step that reads the test set)
 ```
 
-Activating a model is a deliberate human step: `goallens model activate <version>`, possible only
-after its evaluation. The marts then need `make score marts` (or the next pipeline run). Load,
+Evaluating and activating a model are deliberate human steps, run outside Airflow on a machine with
+the git repository: `goallens model evaluate <version>`, the only step that reads the test set, records
+the commit of the code and so refuses to run in the image, which has no repository; then `goallens
+model activate <version>`, possible only after the evaluation. The marts then need `make score marts` (or the next pipeline run). Load,
 transform, score, marts, train, experiment, evaluate and activate share one advisory lock.
 
 ---
@@ -851,7 +856,7 @@ goallens/
 ├── .gitignore
 ├── docker-compose.yml              # services: db; profile "airflow": airflow-db + airflow services
 ├── docker/
-│   └── airflow/Dockerfile          # Airflow image + separate dbt venv + goallens package
+│   └── airflow/Dockerfile          # Airflow image + a venv for goallens and one for dbt
 ├── alembic.ini
 ├── migrations/versions/            # meta, raw, ml schemas
 ├── docs/
@@ -953,7 +958,9 @@ goallens model evaluate <version>      # test metrics, once
 goallens model activate <version>      # then make score marts
 make app           # streamlit run app/streamlit_app.py
 make test          # pytest, including dbt build on fixtures in the <db>_test database
-make airflow-up    # docker compose --profile airflow up -d
+make test-dags     # the DAGs, with a real Airflow in a temporary environment
+make airflow-up    # build the image from the last commit, start Airflow on localhost:8081
+make airflow-down  # stop Airflow, keep its history
 ```
 
 Python 3.12; dependencies declared in `pyproject.toml` (uv recommended); versions pinned in a lock

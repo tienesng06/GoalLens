@@ -64,8 +64,6 @@ say so.
 - The `goals` total printed by `goallens load` includes shootout goals. PL 2015/16 has none.
 - `dbt build` replaces a core table before its tests run; a failing test skips downstream models
   but does not restore the old table (M2 doc, section 3).
-- `transform.py` finds the dbt project relative to the source checkout; M5 must set it for the
-  Airflow image (`shortcut:` comment).
 - Running `make test` and `make transform` at the same time in one checkout shares
   `dbt/goallens/target/`; the reviewer uses its own clone.
 - `assert_full_teams_play_eleven_times_duration` covers 599 of 760 team-matches. The 161 with a
