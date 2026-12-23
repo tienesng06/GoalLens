@@ -3,7 +3,7 @@
 Current state of the project for a new session. Rules for this file are in
 [CLAUDE.md](../CLAUDE.md#handoff-file).
 
-**Last updated:** 2026-12-23, M5 finished, the fixes from the review of part C wait for the reviewer
+**Last updated:** 2026-12-23, M5 finished and approved
 
 ## Milestones
 
@@ -14,12 +14,12 @@ Current state of the project for a new session. Rules for this file are in
 | M2 Staging and core | Done, reviewed | [02_staging_core.md](modules/02_staging_core.md), plan [plans/m2.md](plans/m2.md). `make lint test`: 72 tests. `make transform` on PL 2015/16: 145 pass, 1 warn (the off-pitch corner goal); 760/760 scores reconcile; PL `full` |
 | M3 Marts and dashboard v1 | Done, reviewed | [03_marts_dashboard.md](modules/03_marts_dashboard.md), plan [plans/m3.md](plans/m3.md). `make lint test`: 129 tests. `make transform` on PL 2015/16: 214 pass, 1 warn (the same off-pitch goal); 20/20 clubs match the official table |
 | M4 Features, models, scoring | Done, reviewed at fbcaaf9 | [04_features_model.md](modules/04_features_model.md), plan [plans/m4.md](plans/m4.md), [evaluation.md](../reports/evaluation.md). `make lint test`: 210 tests. `make pipeline` on PL 2015/16: transform 171 pass, 1 warn; 9,908 shots scored; marts 69 pass. `logreg-7a06c100e7bb` is active: test log loss 0.2807, baseline 0.3271, StatsBomb 0.2688 |
-| M5 Orchestration, leagues, scale | Done, part C fixed after review (`a166ac2`, `5536c8c`), waiting for the check | [05_airflow_leagues.md](modules/05_airflow_leagues.md), plan [plans/m5.md](plans/m5.md). `make lint test`: 248 tests; `make test-dags`: 4. Five leagues: transform 178 pass, 2 warn; marts 73 pass. Every table has the same checksum after `make pipeline` and after the DAG. No incremental model: `fact_events` takes 23–37 s, the threshold was 60 s |
+| M5 Orchestration, leagues, scale | Done, reviewed and approved at `2e8bfea` | [05_airflow_leagues.md](modules/05_airflow_leagues.md), plan [plans/m5.md](plans/m5.md). `make lint test`: 248 tests; `make test-dags`: 4. Five leagues: transform 178 pass, 2 warn; marts 73 pass. Every table has the same checksum after `make pipeline` and after the DAG. No incremental model: `fact_events` takes 23–37 s, the threshold was 60 s |
 | M6 | Not started | SPEC §15 |
 
 ## In progress
 
-Nothing. M6 starts after the review of M5 and the owner's go-ahead, in a new conversation.
+Nothing. M6 starts with the owner's go-ahead, in a new conversation.
 
 ## Data on the main database
 
@@ -46,7 +46,8 @@ because it counts distinct wrong values. Both are in `core.flagged_events`.
 - The model has never been measured on La Liga, Serie A, Ligue 1 or the Bundesliga, so that they can
   still serve as test matches. Goals − xG there may be the model's error; decide nothing from it (M5
   doc, section 4).
-- Airflow runs the image of the last `make airflow-up`, not the working directory.
+- Airflow runs the image of the last `make airflow-up`, not the working directory. No automatic test
+  checks that tasks cannot write to its code (`tar.umask` in the Makefile).
 - The `goals` total printed by `goallens load` includes shootout goals. PL 2015/16 has none.
 - `dbt build` replaces a core table before its tests run; a failing test skips downstream models
   but does not restore the old table (M2 doc, section 3).
