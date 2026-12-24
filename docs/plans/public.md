@@ -16,6 +16,9 @@ Chuẩn bị public repo. Không sửa hay force-push repo hiện tại. Dừng 
    Chạy cùng phép quét trên bản gốc, phải ra lớn hơn 0.
 3. Dùng commit-map của filter-repo để sửa mã commit cũ trong docs/ và reports/evaluation.md, trong một commit mới.
    Sửa câu trong handoff nói lịch sử còn email và link phiên.
+   Sửa cả hai chỗ ghi quyết định cũ là giữ nguyên lịch sử: docs/plans/m6.md (hai câu ở phần bảo mật và phần quyết định
+   của owner) và docs/modules/06_delivery.md (dòng 'Email và link phiên Claude trong lịch sử'). Tìm theo nội dung, vì số
+   dòng có thể đã đổi.
 4. Owner đổi tên repo cũ thành goallens-private (vẫn private), rồi tạo repo goallens mới, private. Push main và tag,
    tạo lại release với đúng file dbt_docs.html cũ (so sha256). CI phải xanh.
 5. Reviewer quét repo mới. Đạt thì owner tự chuyển public.
