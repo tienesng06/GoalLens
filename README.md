@@ -87,13 +87,14 @@ The dashboard now works, with **StatsBomb's xG**, which it labels "xG (StatsBomb
 model is not in the repository. To use it, train it:
 
 ```bash
-make train                                   # prints the version, logreg-7a06c100e7bb
-uv run goallens model evaluate <version>
-uv run goallens model activate <version>
+make train        # prints the version
+uv run goallens model evaluate logreg-7a06c100e7bb
+uv run goallens model activate logreg-7a06c100e7bb
 make score marts
 ```
 
-The same data and packages give the same version. `evaluate` writes `reports/evaluation.md` again with
+The same data and packages give the same version. If `make train` prints another name, use that one in the two
+commands. `evaluate` writes `reports/evaluation.md` again with
 your date and commit, so `git status` shows it as changed; `git restore reports/evaluation.md` brings the original
 back.
 
@@ -236,11 +237,12 @@ Data User Agreement (`LICENSE.pdf` in that repository). What matters most here:
 - Published analysis must show the StatsBomb logo (1.4).
 
 The official league tables used as a check
-([official_league_tables.csv](dbt/goallens/seeds/official_league_tables.csv)) come from Wikipedia, under
+([official_league_tables.csv](dbt/goallens/seeds/official_league_tables.csv)) and the scores of the three Ligue 1
+matches the source lacks ([missing_matches.csv](dbt/goallens/seeds/missing_matches.csv)) come from Wikipedia, under
 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). The exact revisions are in
 [scripts/fetch_official_table.py](scripts/fetch_official_table.py).
 
 ## License
 
 [MIT](LICENSE), for the code only. It does not cover the two logos, the numbers and figures derived from StatsBomb
-data (`reports/`, the screenshots, the article), or the Wikipedia tables.
+data (`reports/`, the screenshots, the article), or the tables and scores from Wikipedia.

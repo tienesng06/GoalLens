@@ -1102,7 +1102,7 @@ and an unknown JSON key (to exercise drift detection).
 | Target leakage | Explicit allowlist + test, chronological match-level split |
 | Alembic and dbt conflicting over objects | Schema ownership rule (§5.3) |
 | Airflow and dbt dependency conflicts | Separate dbt virtual environment in the Airflow image |
-| Laptop resources (Airflow needs several GB of RAM) | Airflow in an optional Compose profile; pipeline also runs via Make |
+| Laptop resources (Airflow adds about 0.9 GB of RAM; peak 1,353 MB, measured in M5) | Airflow in an optional Compose profile; pipeline also runs via Make |
 | Disk usage (~1.2 GB JSON for Phase 1; ~5 GB for Phase 2) | Landing zone per commit; documented cleanup command |
 | Slow transformations at Phase 2 scale | Measure first; incremental `fact_events`; indexes |
 | Partial coverage misread as a full season | `coverage_class` gates club and league marts (§3.5); dashboard explains unavailable competitions |

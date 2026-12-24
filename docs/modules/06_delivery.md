@@ -58,7 +58,8 @@ Câu hỏi "Leicester giỏi hay may" thật ra là hai câu: bàn so với ch�
 chỉ gồm số, kèm mã `[Q1]`… trỏ tới SQL, rồi một phần diễn giải không có số mới.
 
 Mô hình GoalLens đã học 27 trong 38 trận của Leicester, nên tự nó không phải nhân chứng độc lập. Một kết luận chỉ được nêu
-khi xG của StatsBomb cũng cho thấy; chỗ hai bên khác nhau (hạng 4 và hạng 5) thì nói ra.
+khi xG của StatsBomb cũng cho thấy; chỗ hai bên khác nhau (hạng 4 và hạng 5 theo hiệu số xG) thì nói ra. Leicester có 13
+penalty, nhiều nhất giải, nên bài đưa cả thứ hạng không penalty: khi đó hai bên cùng cho hạng 5.
 
 ### MIT chỉ cho code
 Tác giả chỉ cấp phép được cho thứ mình sở hữu. Dữ liệu StatsBomb cấm dùng thương mại, còn MIT cho phép. Vì vậy số
@@ -81,7 +82,7 @@ sed -E 's#"root_path": *"[^"]*"#"root_path": "goallens"#g' target/static_index.h
 | Trang trong Chrome | 7 trang × 2 giao diện × 3 độ rộng (390, 1280, 1920 px): không lỗi, không cuộn ngang |
 | Số lần chạy lại khi đổi giao diện | Tối đa 1; đứng yên 10 giây: 0 |
 | Số liệu trước và sau khi thêm giao diện tối | Giống hệt ở cả 7 trang, trên database thật |
-| Ảnh trong `docs/img` | Sáu ảnh, 66–125 KB |
+| Ảnh trong `docs/img` | Sáu ảnh, 83–233 KB, giữ đủ màu (giảm bảng màu từng làm chữ "Lens" của logo thành xám) |
 | Bản thử dbt docs | 3,3 MB; 0 kết quả cho tên user, `/Users/` và email; không có tên cầu thủ hay đội nào trong các tên đã thử |
 
 Kết quả chính của bài, Premier League 2015/16:
@@ -91,6 +92,12 @@ Kết quả chính của bài, Premier League 2015/16:
 | Bàn từ cú sút | 67 | 66,3 | 65,8 |
 | Bàn thua từ cú sút | 36 | 46,1 | 48,5 |
 | Bàn thua, 19 trận cuối | 11 | 20,2 | 22,8 |
+
+| Thứ hạng của Leicester | StatsBomb | GoalLens |
+|---|---|---|
+| xG tạo ra: có penalty / không penalty | 1 / 5 | 2 / 4 |
+| Hiệu số xG: có penalty / không penalty | 5 / 5 | 4 / 5 |
+| Thủng lưới ít hơn xG: có penalty / không penalty | 1 / 1 | 1 / 1 |
 
 Thời gian và dung lượng trên máy trắng sẽ được đo ở phần C, chưa có ở đây.
 
@@ -120,7 +127,7 @@ màu viết bằng tên lọt qua.
 ## 7. Câu hỏi tự kiểm tra
 
 **Leicester vô địch nhờ giỏi hay nhờ may?**
-Dữ liệu không trả lời được. Nó cho thấy cơ hội thuộc nhóm đầu nhưng không nhất giải, thủng lưới ít hơn chất lượng cơ hội
+Dữ liệu không trả lời được. Nó cho thấy cơ hội thuộc nhóm đầu nhưng không nhất giải (hạng 5 theo hiệu số xG không penalty), thủng lưới ít hơn chất lượng cơ hội
 của đối thủ khoảng 10–12,5 bàn, và nhiều hơn khoảng 10 điểm so với hiệu số. Một mùa không tách được giỏi và may.
 
 **Vì sao "phòng ngự tốt" chưa giải thích được chức vô địch?**

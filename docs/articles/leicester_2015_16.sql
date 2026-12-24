@@ -164,3 +164,35 @@ inner join ml.model_registry as m on m.is_active
 where t.competition_id = 2 and t.season_id = 27 and t.team_name = 'Leicester City'
 group by 1
 order by 2 desc;
+
+\echo '[Q11] Without penalties: xG created, xG difference, and goals conceded minus xG faced, with ranks'
+with totals as (
+    select
+        club,
+        count(*) filter (where not own and is_goal) as conceded,
+        sum(statsbomb_xg) filter (where own) as sb_for,
+        sum(statsbomb_xg) filter (where not own) as sb_against,
+        sum(xg) filter (where own) as gl_for,
+        sum(xg) filter (where not own) as gl_against
+    from club_shots
+    where not is_penalty
+    group by club
+)
+select *
+from (
+    select
+        club,
+        round(sb_for, 1) as sb_for, rank() over (order by sb_for desc) as sb_for_rank,
+        round(gl_for, 1) as gl_for, rank() over (order by gl_for desc) as gl_for_rank,
+        round(sb_for - sb_against, 1) as sb_diff,
+        rank() over (order by sb_for - sb_against desc) as sb_diff_rank,
+        round(gl_for - gl_against, 1) as gl_diff,
+        rank() over (order by gl_for - gl_against desc) as gl_diff_rank,
+        round(conceded - sb_against, 1) as sb_defence,
+        rank() over (order by conceded - sb_against) as sb_defence_rank,
+        round(conceded - gl_against, 1) as gl_defence,
+        rank() over (order by conceded - gl_against) as gl_defence_rank
+    from totals
+) as ranked
+where sb_diff_rank <= 5 or gl_diff_rank <= 5
+order by sb_diff_rank;

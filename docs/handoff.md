@@ -3,7 +3,7 @@
 Current state of the project for a new session. Rules for this file are in
 [CLAUDE.md](../CLAUDE.md#handoff-file).
 
-**Last updated:** 2026-12-23, M6 part B finished, waiting for review
+**Last updated:** 2026-12-23, M6 part B reviewed and corrected, part C in progress
 
 ## Milestones
 
@@ -20,11 +20,10 @@ Current state of the project for a new session. Rules for this file are in
 ## In progress
 
 M6, [plan](plans/m6.md), approved. Three parts, each reviewed before the next: **A** dashboard, **B**
-documents, **C** clean machine and security. Parts A and B are done; **part C waits for the review of B**.
+documents, **C** clean machine and security. Part A is closed at `ca2cfdb`. Part B was
+reviewed at `c8a86e2`; its five corrections are reviewed together with **part C, in progress**.
 
-- Part A: both logos, the dark theme (`app/components/theme.py`), the DAG assertion. The reviewer found no
-  dashboard error at `5cfd354`. `ca2cfdb` came after it: the GoalLens logo and two stricter tests. It is
-  reviewed together with part B. `make lint` and 264 tests pass, `make test-dags`: 4.
+- Part A: both logos, the dark theme (`app/components/theme.py`), the DAG assertion. `make lint` and 264 tests pass, `make test-dags`: 4.
 - Part B: README, [LICENSE](../LICENSE), nine [decisions](decisions), the [Leicester article](articles/leicester_2015_16.md)
   with its SQL and figures, images in `docs/img`, [06_delivery.md](modules/06_delivery.md).
 - For part C: the README's "about 5 GB of disk" is an estimate, to be replaced by the measured size and times.

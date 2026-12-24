@@ -3,8 +3,8 @@
 **Status:** accepted (M0), built in M5
 
 ## Context
-The pipeline must run with and without Airflow, which needs several GB of memory. Logic written in a DAG
-would exist twice, or only where Airflow runs.
+The pipeline must run with and without Airflow, which adds about 0.9 GB of memory (measured in M5: a peak of
+1,353 MB against 459 MB with Make). Logic written in a DAG would exist twice, or only where Airflow runs.
 
 ## Decision
 Each task runs one `goallens` command, the same one `make pipeline` runs. A DAG holds the order, the retries

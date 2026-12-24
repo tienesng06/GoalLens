@@ -31,5 +31,6 @@ The license above covers the code only. It does not cover:
   docs/img/ and docs/modules/img/, the analysis in docs/articles/, and results
   quoted in the documentation. The StatsBomb Public Data User Agreement applies
   to them, and it forbids commercial use;
-- dbt/goallens/seeds/official_league_tables.csv, taken from Wikipedia and
-  licensed under CC BY-SA 4.0.
+- dbt/goallens/seeds/official_league_tables.csv and the scores in
+  dbt/goallens/seeds/missing_matches.csv, taken from Wikipedia and licensed
+  under CC BY-SA 4.0.

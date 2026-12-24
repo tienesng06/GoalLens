@@ -27,22 +27,25 @@ Sources: [Q2], [Q4]. The final table shows 68 goals scored, because one was an o
 
 - **Attack.** Leicester scored about as many goals as their chances were worth: 0.7 more by StatsBomb's xG and
   1.2 more by GoalLens' [Q3]. Their total xG was the highest in the league by StatsBomb and the second highest by
-  GoalLens [Q2].
+  GoalLens [Q2]; without penalties it was only fifth (56.1) and fourth (54.5) [Q11].
 - **Penalties.** Leicester took 13, more than any other club, and scored 10 [Q5]. They make up 10.2 of the 66.3
   xG [Q4].
 - **Defence.** Leicester conceded 10.1 goals fewer than StatsBomb's xG and 12.5 fewer than GoalLens'. Both are the
-  largest gaps in the league; the next club by StatsBomb's xG is Crystal Palace, with 5.8 [Q3].
+  largest gaps in the league; the next club by StatsBomb's xG is Crystal Palace, with 5.8 [Q3]. Without penalties the
+  gaps are 11.0 and 13.1, still the largest [Q11].
 - **When.** In the first 19 matches they conceded 25 goals from 25.9 StatsBomb xG. In the last 19 they conceded
   11 from 20.2 [Q6].
 - **Overall.** By xG difference Leicester rank fifth with StatsBomb (+20.1) and fourth with GoalLens (+17.3).
-  Arsenal lead with both [Q2]. The two sources disagree on the rank, and agree that it is not first.
+  Arsenal lead with both [Q2]. The two sources disagree on the rank, and agree that it is not first. Without
+  penalties the difference shrinks to +13.1 and +9.4, and both put Leicester fifth [Q11].
 
 ![Goals conceded minus xG faced for all 20 clubs; Leicester has the lowest value with both xG sources](../img/leicester_defence.png)
 
 ### How I read it
 
 The attack needs no special explanation: its goals match the chances, and the chances were among the best in the league. Part of that
-came from an unusual number of penalties, so the figures without them are the fairer comparison.
+came from an unusual number of penalties, so the figures without them are the fairer comparison. On those Leicester
+sit just behind the leading group: a strong attack, not the strongest.
 
 The gap is at the other end, and it opened in the second half of the season. xG cannot say why. Conceding less
 than the chances suggest mixes the goalkeeper, defenders who disturb a shot in ways the model does not see, and
@@ -84,9 +87,9 @@ character nor luck.
 ## So, chance quality or overperformance?
 
 Some of both, in different places. The chances were those of a team near the top of the table, though not of the
-best team in it. Results then ran ahead of the chances twice: fewer goals conceded than the shots suggest,
-and more points than the goals suggest. The data shows the size of each step. It does not show whether either
-could be repeated.
+best team in it, and an unusual number of penalties lifted their total. Results then ran ahead of the chances
+twice: fewer goals conceded than the shots suggest, and more points than the goals suggest. The data shows the
+size of each step. It does not show whether either could be repeated.
 
 ## Limits
 
