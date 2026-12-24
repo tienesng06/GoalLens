@@ -1115,15 +1115,18 @@ and an unknown JSON key (to exercise drift detection).
 
 ## 19. Definition of Done
 
-- [ ] Source, pinned commit, scope and usage terms documented; attribution shown.
-- [ ] Extraction and loading are idempotent, incremental and tested.
-- [ ] Every raw row traces to source file, commit and pipeline run.
-- [ ] dbt builds staging, core, features and marts; all error-severity tests pass.
-- [ ] Data-quality results, rejects and drift are stored and visible in the dashboard.
-- [ ] Airflow DAGs run the full pipeline and training; the pipeline also runs without Airflow.
-- [ ] Baseline and Logistic Regression evaluated on held-out matches against the StatsBomb benchmark.
-- [ ] Log loss, Brier, ROC-AUC and reliability diagram reported.
-- [ ] Leakage and split-integrity tests pass.
-- [ ] Predictions are batch-scored into PostgreSQL and served by the dashboard.
-- [ ] CI is green on a clean environment.
-- [ ] README covers setup, pipeline, training, dashboard, testing, limitations and next steps.
+Checked in M6; the evidence is in [06_delivery.md](docs/modules/06_delivery.md#4-số-đo) and, for Airflow, in
+[05_airflow_leagues.md](docs/modules/05_airflow_leagues.md).
+
+- [x] Source, pinned commit, scope and usage terms documented; attribution shown.
+- [x] Extraction and loading are idempotent, incremental and tested.
+- [x] Every raw row traces to source file, commit and pipeline run.
+- [x] dbt builds staging, core, features and marts; all error-severity tests pass.
+- [x] Data-quality results, rejects and drift are stored and visible in the dashboard.
+- [x] Airflow DAGs run the full pipeline and training; the pipeline also runs without Airflow.
+- [x] Baseline and Logistic Regression evaluated on held-out matches against the StatsBomb benchmark.
+- [x] Log loss, Brier, ROC-AUC and reliability diagram reported.
+- [x] Leakage and split-integrity tests pass.
+- [x] Predictions are batch-scored into PostgreSQL and served by the dashboard.
+- [x] CI is green on a clean environment.
+- [x] README covers setup, pipeline, training, dashboard, testing, limitations and next steps.

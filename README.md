@@ -17,7 +17,7 @@ tested warehouse, and uses that warehouse for an expected goals (xG) model and a
 - **Model:** GoalLens' own xG, a logistic regression, scores every shot in batch.
 - **Running it:** with Make, or with Airflow, which calls the same commands.
 
-**Status:** Milestone 6 of 6, delivery, in progress. [SPEC.md](SPEC.md) has the full design.
+**Status:** all milestones are built. [SPEC.md](SPEC.md) has the full design.
 
 ![League Analysis page: the Premier League table next to the ranking by xG difference](docs/img/league_analysis.png)
 
@@ -67,8 +67,9 @@ Airflow is optional: its tasks call the same `goallens` commands as `make pipeli
 ## From a clean machine to the dashboard
 
 Requires Git, [uv](https://docs.astral.sh/uv/), Docker with Compose, and Make. uv installs Python 3.12 if it is
-missing. The default is one league, the Premier League 2015/16: a download of about 1.1 GB, and roughly 5 GB of
-disk in all. Use `git clone` and not the ZIP file, because `evaluate` records the commit of the code.
+missing. The default is one league, the Premier League 2015/16: a download of about 1.1 GB, and about 6 GB of
+disk in all, with uv's cache and the PostgreSQL image. On an Apple silicon laptop the commands below took five
+minutes, four of them for `make pipeline`; the download depends on your connection. Use `git clone` and not the ZIP file, because `evaluate` records the commit of the code.
 
 ```bash
 git clone https://github.com/tienesng06/goallens.git && cd goallens
@@ -98,7 +99,7 @@ commands. `evaluate` writes `reports/evaluation.md` again with
 your date and commit, so `git status` shows it as changed; `git restore reports/evaluation.md` brings the original
 back.
 
-`make test` runs all tests, in a throwaway `<db>_test` database. Run `make` to list all commands.
+`make test` runs all tests in about two minutes, in a throwaway `<db>_test` database. Run `make` to list all commands.
 
 **If something is in the way**
 
@@ -107,6 +108,8 @@ back.
   `docker compose exec db psql -U goallens -d goallens -c '\password'`
 - *Port 5432 is in use.* Change `POSTGRES_PORT` in `.env` and run `make up` again.
 - *Port 8501 is in use.* Run `uv run streamlit run app/streamlit_app.py --server.port 8502`.
+- *You want the disk back.* `docker compose --profile airflow down --volumes` deletes the databases for good; then
+  delete the folder.
 
 ## Load the data
 

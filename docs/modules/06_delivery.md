@@ -99,7 +99,42 @@ Kết quả chính của bài, Premier League 2015/16:
 | Hiệu số xG: có penalty / không penalty | 5 / 5 | 4 / 5 |
 | Thủng lưới ít hơn xG: có penalty / không penalty | 1 / 1 | 1 / 1 |
 
-Thời gian và dung lượng trên máy trắng sẽ được đo ở phần C, chưa có ở đây.
+### Máy trắng
+Clone mới từ GitHub ở `82b7b93`, database, cache uv và thư mục dữ liệu đều rỗng, chỉ gõ lệnh trong README, Premier League:
+
+| Bước | Giây |
+|---|---|
+| `git clone`, `make setup` | 2 + 18 |
+| `make up migrate` | 3 + 6 |
+| `make pipeline` | 247, trong đó tải 88, nạp 90, transform khoảng 20 |
+| `train`, `evaluate`, `activate`, `make score marts` | 2 + 1 + 1 + 4 |
+| `make test` | 131, 264 test đạt |
+| `make pipeline` lần thứ hai | 21, tải 0 file, nạp 0 trận |
+
+| Dung lượng | |
+|---|---|
+| Thư mục dự án (`.venv` 0,8 GB, `data/` 1,1 GB) | 1,9 GB |
+| Cache uv | 0,8 GB |
+| Volume PostgreSQL (riêng database 1,6 GB) | 2,7 GB |
+| Image `postgres:16` | 0,7 GB |
+
+- **Số khớp:** 380 trận, 1.313.773 event, 9.908 cú sút, 988 bàn từ cú sút, `logreg-7a06c100e7bb`. Trong `evaluation.md`
+  chỉ dòng ngày và commit đổi, nên log loss test vẫn là 0,2807. Mọi event truy được về file, commit và lần nạp.
+- **7 trang** mở không lỗi cả trước và sau khi có mô hình. Trước: nhãn "xG (StatsBomb, tạm thời)"; sau: tên mô hình.
+- **Chỗ phải làm khác README:** tên project Docker riêng, vì máy này đã có một bản GoalLens; Streamlit không tự mở
+  trình duyệt. Cổng 5432 đang bận, nên đổi `POSTGRES_PORT`, đúng cách README hướng dẫn.
+- **Chưa trắng hẳn:** Docker, uv, Python 3.12 và image `postgres:16` có sẵn, nên thời gian không gồm phần tải chúng.
+  Lần `score` đầu mất khoảng 35 giây dù chưa có mô hình; chưa tìm nguyên nhân, các lần sau vài giây.
+
+### Quét bảo mật
+| Kiểm tra | Kết quả |
+|---|---|
+| `gitleaks` 8.30.1, 72 commit tới `82b7b93` | 0 secret. Cài hai key giả vào một repo khác thì nó báo cả hai |
+| Đọc code: SQL, subprocess, file, JavaScript, Docker, CI | Không thấy lỗ hổng khai thác được. SQL dùng tham số; không có `shell=True`; các cổng chỉ mở trên `127.0.0.1` |
+| File model (`joblib`) | Mở file có thể chạy code. Đã kiểm SHA-256 với registry; không bảo vệ khỏi người ghi được cả hai |
+| Mọi file từng có trong lịch sử | Không có `.env`, dữ liệu StatsBomb hay model; hai file `events/` là dữ liệu giả |
+| Email và link phiên Claude trong lịch sử | Có, giữ nguyên theo quyết định của owner: email tác giả ở 67 commit, link phiên ở 2 commit |
+| Metadata của ảnh | Chỉ có dpi |
 
 ## 5. Đọc code theo thứ tự
 

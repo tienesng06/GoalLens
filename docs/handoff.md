@@ -3,7 +3,7 @@
 Current state of the project for a new session. Rules for this file are in
 [CLAUDE.md](../CLAUDE.md#handoff-file).
 
-**Last updated:** 2026-12-23, M6 part B reviewed and corrected, part C in progress
+**Last updated:** 2026-12-23, M6 part C finished, waiting for review
 
 ## Milestones
 
@@ -21,12 +21,17 @@ Current state of the project for a new session. Rules for this file are in
 
 M6, [plan](plans/m6.md), approved. Three parts, each reviewed before the next: **A** dashboard, **B**
 documents, **C** clean machine and security. Part A is closed at `ca2cfdb`. Part B was
-reviewed at `c8a86e2`; its five corrections are reviewed together with **part C, in progress**.
+reviewed at `c8a86e2`; its five corrections (`82b7b93`) are reviewed together with
+**part C, finished and waiting for review**.
 
 - Part A: both logos, the dark theme (`app/components/theme.py`), the DAG assertion. `make lint` and 264 tests pass, `make test-dags`: 4.
 - Part B: README, [LICENSE](../LICENSE), nine [decisions](decisions), the [Leicester article](articles/leicester_2015_16.md)
   with its SQL and figures, images in `docs/img`, [06_delivery.md](modules/06_delivery.md).
-- For part C: the README's "about 5 GB of disk" is an estimate, to be replaced by the measured size and times.
+- Part C: the README followed in a fresh clone of `82b7b93` gives the expected counts, version and test log loss, 7
+  pages without errors before and after the model, and 264 tests. No secret in the history, no exploitable flaw found.
+  Times, sizes and the scan are in [06_delivery.md](modules/06_delivery.md), section 4. SPEC §19 is ticked.
+- Left for the owner: the release `v1.0` and making the repository public. The history holds the author's email and
+  two session links, and stays as it is.
 - The dbt docs file is not in git. The commands that make it are in 06_delivery.md, section 3. It is attached to the
   release `v1.0` only after part C is reviewed and the owner agrees.
 
