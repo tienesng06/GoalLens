@@ -110,6 +110,9 @@ back.
 - *Password changed after the first `make up`.* The database keeps the old one, and every command fails with
   "password authentication failed". Set the new password there too, by typing it twice:
   `docker compose exec db psql -U goallens -d goallens -c '\password'`
+  If it still fails, your terminal holds the old value in a variable, which wins over `.env`: run
+  `unset POSTGRES_PASSWORD` or open a new terminal. If a new terminal has it too, quit your editor completely and
+  open it again.
 - *Port 5432 is in use.* Change `POSTGRES_PORT` in `.env` and run `make up` again.
 - *Port 8501 is in use.* Run `uv run streamlit run app/streamlit_app.py --server.port 8502`.
 - *You want the disk back.* `docker compose --profile airflow down --volumes` deletes the databases for good; then

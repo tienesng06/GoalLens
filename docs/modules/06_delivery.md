@@ -83,7 +83,7 @@ sed -E 's#"root_path": *"[^"]*"#"root_path": "goallens"#g' target/static_index.h
 | Số lần chạy lại khi đổi giao diện | Tối đa 1; đứng yên 10 giây: 0 |
 | Số liệu trước và sau khi thêm giao diện tối | Giống hệt ở cả 7 trang, trên database thật |
 | Ảnh trong `docs/img` | Sáu ảnh, 83–233 KB, giữ đủ màu (giảm bảng màu từng làm chữ "Lens" của logo thành xám) |
-| File dbt docs trong release | 3,3 MB, sha256 `dd05ee5e…ab92e`. 0 kết quả cho tên user, `/Users/`, email, secret và 2.956 tên cầu thủ của năm giải. Trong 98 đội chỉ có 6 đội của ba trận Ligue 1 mà mô tả seed nêu tên. Cài thử từng giá trị thì máy quét bắt được hết |
+| File dbt docs trong release | 3,3 MB, sha256 `dd05ee5e…ab92e`. 0 kết quả cho tên user, `/Users/`, email và secret. Trong 2.956 cầu thủ của năm giải có 1 tên, N'Golo Kanté, ở comment của `stg_lineup_players.sql`: ví dụ về lỗi dấu nháy, không phải dữ liệu. Trong 98 đội chỉ có 6 đội của ba trận Ligue 1 mà mô tả seed nêu tên. Máy quét lúc phát hành bắt được mọi giá trị cài thử nhưng bỏ sót tên này, vì file viết là `N''Golo Kant\u00e9` còn bản cài thử không có dạng dấu nháy đôi. Reviewer tìm ra; quét lại với dạng đó thì ra đúng 1 tên |
 
 Kết quả chính của bài, Premier League 2015/16:
 
