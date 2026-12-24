@@ -17,6 +17,13 @@ Current state of the project for a new session. Rules for this file are in
 | M5 Orchestration, leagues, scale | Done, reviewed and approved at `2e8bfea` | [05_airflow_leagues.md](modules/05_airflow_leagues.md), plan [plans/m5.md](plans/m5.md). `make lint test`: 248 tests; `make test-dags`: 4. Five leagues: transform 178 pass, 2 warn; marts 73 pass. Every table has the same checksum after `make pipeline` and after the DAG. No incremental model: `fact_events` takes 23–37 s, the threshold was 60 s |
 | M6 Delivery | Done, reviewed at `96201fa` | [06_delivery.md](modules/06_delivery.md), plan [plans/m6.md](plans/m6.md). `make lint test`: 264 tests; `make test-dags`: 4. The README followed in a fresh clone gives the same counts, model version and test log loss. No secret in the history. [Release `v1.0`](https://github.com/tienesng06/goallens/releases/tag/v1.0) points to `96201fa` and holds the dbt docs |
 
+## Next
+
+1. The owner tests how the dashboard works.
+2. UI changes, in new builder and reviewer sessions.
+3. Clean the git history following [plans/public.md](plans/public.md), once, just before going public.
+   Then the owner makes the repository public. Never force-push the current repository.
+
 ## Data on the main database
 
 Premier League, La Liga, Serie A (380 matches each) and Ligue 1 (377) are
@@ -30,8 +37,8 @@ because it counts distinct wrong values. Both are in `core.flagged_events`.
 
 ## Known limits and open questions
 
-- The repository is private. Making it public is the owner's decision. The history holds the author's email and two
-  Claude session links, and stays as it is.
+- The repository is private. Making it public is the owner's decision. The history still holds the author's email and two
+  Claude session links; they will be removed following [plans/public.md](plans/public.md).
 - The tag `v1.0` stays at `96201fa`; later commits do not move it.
 - The PL 2015/16 test matches were opened once, for `logreg-7a06c100e7bb`. A later model needs other
   test matches (M5 adds leagues); `--reopen-test` is the owner's decision.
