@@ -64,6 +64,10 @@ Airflow is optional: its tasks call the same `goallens` commands as `make pipeli
 
 ![dbt lineage: raw tables on the left, marts on the right](docs/img/lineage.png)
 
+The full dbt docs, with every table, column and test, are one file in the
+[release v1.0](https://github.com/tienesng06/goallens/releases/tag/v1.0): download `dbt_docs.html` and open it in a
+browser.
+
 ## From a clean machine to the dashboard
 
 Requires Git, [uv](https://docs.astral.sh/uv/), Docker with Compose, and Make. uv installs Python 3.12 if it is
@@ -109,7 +113,9 @@ back.
 - *Port 5432 is in use.* Change `POSTGRES_PORT` in `.env` and run `make up` again.
 - *Port 8501 is in use.* Run `uv run streamlit run app/streamlit_app.py --server.port 8502`.
 - *You want the disk back.* `docker compose --profile airflow down --volumes` deletes the databases for good; then
-  delete the folder.
+  delete the folder. The Docker images and uv's cache are still there. `docker image rm postgres:16` removes the
+  first, and `docker image rm goallens-airflow` the second if you built it. `uv cache clean` empties the cache for
+  all your projects, which then download their packages again.
 
 ## Load the data
 

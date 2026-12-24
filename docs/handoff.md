@@ -3,7 +3,7 @@
 Current state of the project for a new session. Rules for this file are in
 [CLAUDE.md](../CLAUDE.md#handoff-file).
 
-**Last updated:** 2026-12-23, M6 part C finished, waiting for review
+**Last updated:** 2026-12-24, all milestones done, release `v1.0` published
 
 ## Milestones
 
@@ -15,25 +15,7 @@ Current state of the project for a new session. Rules for this file are in
 | M3 Marts and dashboard v1 | Done, reviewed | [03_marts_dashboard.md](modules/03_marts_dashboard.md), plan [plans/m3.md](plans/m3.md). `make lint test`: 129 tests. `make transform` on PL 2015/16: 214 pass, 1 warn (the same off-pitch goal); 20/20 clubs match the official table |
 | M4 Features, models, scoring | Done, reviewed at fbcaaf9 | [04_features_model.md](modules/04_features_model.md), plan [plans/m4.md](plans/m4.md), [evaluation.md](../reports/evaluation.md). `make lint test`: 210 tests. `make pipeline` on PL 2015/16: transform 171 pass, 1 warn; 9,908 shots scored; marts 69 pass. `logreg-7a06c100e7bb` is active: test log loss 0.2807, baseline 0.3271, StatsBomb 0.2688 |
 | M5 Orchestration, leagues, scale | Done, reviewed and approved at `2e8bfea` | [05_airflow_leagues.md](modules/05_airflow_leagues.md), plan [plans/m5.md](plans/m5.md). `make lint test`: 248 tests; `make test-dags`: 4. Five leagues: transform 178 pass, 2 warn; marts 73 pass. Every table has the same checksum after `make pipeline` and after the DAG. No incremental model: `fact_events` takes 23–37 s, the threshold was 60 s |
-| M6 Delivery | In progress | plan [plans/m6.md](plans/m6.md), SPEC §15 |
-
-## In progress
-
-M6, [plan](plans/m6.md), approved. Three parts, each reviewed before the next: **A** dashboard, **B**
-documents, **C** clean machine and security. Part A is closed at `ca2cfdb`. Part B was
-reviewed at `c8a86e2`; its five corrections (`82b7b93`) are reviewed together with
-**part C, finished and waiting for review**.
-
-- Part A: both logos, the dark theme (`app/components/theme.py`), the DAG assertion. `make lint` and 264 tests pass, `make test-dags`: 4.
-- Part B: README, [LICENSE](../LICENSE), nine [decisions](decisions), the [Leicester article](articles/leicester_2015_16.md)
-  with its SQL and figures, images in `docs/img`, [06_delivery.md](modules/06_delivery.md).
-- Part C: the README followed in a fresh clone of `82b7b93` gives the expected counts, version and test log loss, 7
-  pages without errors before and after the model, and 264 tests. No secret in the history, no exploitable flaw found.
-  Times, sizes and the scan are in [06_delivery.md](modules/06_delivery.md), section 4. SPEC §19 is ticked.
-- Left for the owner: the release `v1.0` and making the repository public. The history holds the author's email and
-  two session links, and stays as it is.
-- The dbt docs file is not in git. The commands that make it are in 06_delivery.md, section 3. It is attached to the
-  release `v1.0` only after part C is reviewed and the owner agrees.
+| M6 Delivery | Done, reviewed at `96201fa` | [06_delivery.md](modules/06_delivery.md), plan [plans/m6.md](plans/m6.md). `make lint test`: 264 tests; `make test-dags`: 4. The README followed in a fresh clone gives the same counts, model version and test log loss. No secret in the history. [Release `v1.0`](https://github.com/tienesng06/goallens/releases/tag/v1.0) points to `96201fa` and holds the dbt docs |
 
 ## Data on the main database
 
@@ -48,6 +30,9 @@ because it counts distinct wrong values. Both are in `core.flagged_events`.
 
 ## Known limits and open questions
 
+- The repository is private. Making it public is the owner's decision. The history holds the author's email and two
+  Claude session links, and stays as it is.
+- The tag `v1.0` stays at `96201fa`; later commits do not move it.
 - The PL 2015/16 test matches were opened once, for `logreg-7a06c100e7bb`. A later model needs other
   test matches (M5 adds leagues); `--reopen-test` is the owner's decision.
 - `assist_type` was kept by a narrow margin: 8 of 200 other bootstrap seeds would have rejected it.
