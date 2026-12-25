@@ -213,6 +213,20 @@ def test_a_long_name_far_down_the_table_has_room(shown):
     assert 165 <= given["column_config"]["Team"]["width"] <= 200
 
 
+def test_every_column_of_names_has_the_width_of_its_longest(shown):
+    names = {"team_name": "Team", "opponent_name": "Opponent", "player_name": "Player"}
+    data = {column: ["A", "B" * (10 * n)] for n, column in enumerate(names, start=1)}
+    _, _, given = shown(data | {"points": 1}, names | {"points": "Pts"})
+    widths = {name: column["width"] for name, column in given["column_config"].items()}
+    assert widths == {"Team": 99, "Opponent": 174, "Player": 249}
+
+
+@pytest.mark.parametrize(("rows", "height"), [(20, "content"), (21, "auto")])
+def test_a_table_of_a_whole_league_shows_all_rows_and_a_longer_one_scrolls(shown, rows, height):
+    _, _, given = shown({"points": range(rows)}, {"points": "Pts"})
+    assert given["height"] == height
+
+
 def test_a_column_without_any_value_is_shown(shown):
     rows, _, _ = shown({"rolling5_xg_difference": [None, None]}, {"rolling5_xg_difference": "xGD"})
     assert rows == [["–"], ["–"]]

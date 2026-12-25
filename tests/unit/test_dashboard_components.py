@@ -107,6 +107,15 @@ def test_chart_colours_are_readable_on_their_own_background(palette):
     assert 1.5 <= contrast(palette.grid, palette.surface) <= 2.5
 
 
+@pytest.mark.parametrize("palette", theme.PALETTES.values(), ids=theme.PALETTES)
+def test_a_win_is_green_and_a_loss_is_red(palette):
+    def red_and_green(colour):
+        return int(colour[1:3], 16), int(colour[3:5], 16)
+
+    (win_red, win_green), (loss_red, loss_green) = map(red_and_green, (palette.win, palette.loss))
+    assert win_green > win_red and loss_red > loss_green
+
+
 @pytest.mark.parametrize(("told", "used"), [(None, "light"), ("light", "light"), ("dark", "dark")])
 def test_the_palette_follows_the_browser(monkeypatch, told, used):
     monkeypatch.setattr(theme.st, "context", SimpleNamespace(theme=SimpleNamespace(type=told)))

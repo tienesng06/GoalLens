@@ -239,7 +239,8 @@ def show_leagues() -> None:
 
 
 names = ["Table", "xG analysis"] + (["Compare leagues"] if len(seasons) > 1 else [])
-tabs = st.tabs(names)
+# The key keeps the open tab when the next league has a warning above the tabs, or has none.
+tabs = st.tabs(names, key="league_tabs")
 with tabs[0]:
     show_season_table()
 with tabs[1]:

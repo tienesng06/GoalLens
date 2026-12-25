@@ -37,7 +37,8 @@ with st.columns(3)[0]:
 if season.coverage_class != "full":
     st.warning(f"Covers only the {season.matches_loaded} loaded matches, not the whole season.")
 keys = int(season.competition_id), int(season.season_id)
-scorers_box, xgd_box, wins_box = st.columns([5, 4, 6])
+# Not three in one row: with the names of Ligue 1 the last columns would not fit.
+scorers_box, xgd_box = st.columns([3, 2])
 with scorers_box:
     st.markdown("**Top scorers**")
     if season.coverage_class == "sparse":
@@ -65,22 +66,21 @@ with xgd_box:
         st.caption("xGD: xG minus the opponents' xG. Pos: position in the league table.")
     else:
         st.info("Needs a full season, to compare every club.")
-with wins_box:
-    st.markdown("**Biggest wins**")
-    results = read(repository.matches, *keys)
-    results = results.assign(
-        margin=(results["home_goals"] - results["away_goals"]).abs(),
-        total=results["home_goals"] + results["away_goals"],
-        score=[f"{m.home} {m.home_goals}–{m.away_goals} {m.away}" for m in results.itertuples()],
-    )
-    show_table(
-        results[results["margin"] > 0]
-        .sort_values(["margin", "total"], ascending=False, kind="stable")
-        .head(),
-        {"score": "Match", "match_date": "Date"},
-        links=("score", "match_date"),
-    )
-    st.caption("Same margin: more goals first, then the earlier match.")
+st.markdown("**Biggest wins**")
+results = read(repository.matches, *keys)
+results = results.assign(
+    margin=(results["home_goals"] - results["away_goals"]).abs(),
+    total=results["home_goals"] + results["away_goals"],
+    score=[f"{m.home} {m.home_goals}–{m.away_goals} {m.away}" for m in results.itertuples()],
+)
+show_table(
+    results[results["margin"] > 0]
+    .sort_values(["margin", "total"], ascending=False, kind="stable")
+    .head(),
+    {"score": "Match", "match_date": "Date"},
+    links=("score", "match_date"),
+)
+st.caption("Same margin: more goals first, then the earlier match.")
 
 st.subheader("Data coverage")
 coverage = seasons["coverage_class"].map(COVERAGE)

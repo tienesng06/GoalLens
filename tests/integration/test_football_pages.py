@@ -32,6 +32,65 @@ def situations(shots) -> list[str]:
     return sorted(set(shots["Situation"]))
 
 
+def cells(table, style: str) -> set[tuple[int, str]]:
+    """The cells of a table on the page that have this style, as (row, column name)."""
+    rules = re.findall(r"([^{}]+){([^{}]+)}", table.proto.arrow_data.styler.styles)
+    found = {c for on, how in rules if style in how for c in re.findall(r"row(\d+)_col(\d+)", on)}
+    return {(int(row), table.value.columns[int(column)]) for row, column in found}
+
+
+def whole_columns(table, style: str) -> list[str]:
+    """The columns where every cell has this style."""
+    styled, names = cells(table, style), table.value.columns
+    return [c for c in names if all((row, c) in styled for row in range(len(table.value)))]
+
+
+def links(table) -> list[str]:
+    """The columns that open a page: in the green of links, in a table that takes clicks."""
+    green = whole_columns(table, PALETTES["light"].green_text)
+    return green if table.proto.selection_mode else []
+
+
+def drawn(chart, mark: str):
+    """The data and the encoding of the first layer of a chart with this mark."""
+    spec = json.loads(chart.proto.spec)
+    layer = next(x for x in spec.get("layer", [spec]) if x["mark"]["type"] == mark)
+    name = layer.get("data", spec.get("data"))["name"]
+    data = next(d.data.data for d in chart.proto.datasets if d.name == name)
+    return ipc.open_stream(data).read_pandas(), layer["encoding"]
+
+
+@pytest.fixture
+def change(engine):
+    """Change a table of the marts for one test; it is put back afterwards."""
+    kept = []
+
+    def run(table: str, sql: str, **values: object) -> None:
+        with engine.begin() as conn:
+            if table not in kept:
+                conn.execute(text(f"CREATE TABLE public.kept_{table} AS TABLE marts.{table}"))
+                kept.append(table)
+            conn.execute(text(sql), values)
+        forget()
+
+    yield run
+    with engine.begin() as conn:
+        for table in kept:
+            conn.execute(text(f"TRUNCATE marts.{table}"))
+            conn.execute(text(f"INSERT INTO marts.{table} TABLE public.kept_{table}"))
+            conn.execute(text(f"DROP TABLE public.kept_{table}"))
+
+
+def copy_row(change, table: str, where: str, **values: object) -> None:
+    """Add a row like the one at `where`, with these values instead of its own."""
+    change(
+        table,
+        f"INSERT INTO marts.{table} SELECT (jsonb_populate_record(t, CAST(:new AS jsonb))).* "
+        f"FROM marts.{table} AS t WHERE {where}",
+        new=json.dumps(values),
+    )
+
+
 def test_data_quality_says_when_the_data_was_loaded_and_built(built, engine, undo_results):  # noqa: F811
     def last_build():
         forget()
@@ -66,24 +125,74 @@ def test_home_opens_with_football_and_the_best_of_one_league(full_season):
     assert coverage["Coverage"].tolist() == ["Full season"]
 
 
-@pytest.fixture
-def one_club(full_season, engine):
-    """The full season as if only the matches of Home FC were loaded, like Leverkusen's."""
-    tables = ("mart_coverage", "mart_club_season", "mart_league_table", "mart_league_season")
+def test_the_biggest_wins_count_away_wins_and_put_more_goals_first(full_season, change):
+    for match_id, home, away in ((9000003, 0, 3), (9000004, 3, 2)):
+        copy_row(
+            change,
+            "mart_match_summary",
+            "match_id = 9000001 AND is_home",
+            match_id=match_id,
+            match_date="2016-05-01",
+            goals=home,
+            goals_against=away,
+        )
+    wins = run_page("overview.py").dataframe[2]
+    # The last two were won by one goal: the later match had more goals.
+    assert wins.value["Match"].tolist() == [
+        "Home FC 0–3 Away FC",
+        "Home FC 3–2 Away FC",
+        "Home FC 2–1 Away FC",
+    ]
+
+
+def test_the_tables_of_home_open_what_they_name(full_season):
+    tables = run_page("overview.py", "light").dataframe
+    assert [links(t) for t in tables] == [["Player", "Team"], ["Team"], ["Match", "Date"], []]
+
+
+def test_home_gives_the_time_of_the_last_change(full_season, engine, undo_results):  # noqa: F811
     with engine.begin() as conn:
-        for table in tables:
-            conn.execute(text(f"CREATE TABLE public.kept_{table} AS TABLE marts.{table}"))
-        conn.execute(text("UPDATE marts.mart_coverage SET coverage_class = 'single_club'"))
-        conn.execute(text("DELETE FROM marts.mart_club_season WHERE team_id = 102"))
-        conn.execute(text("DELETE FROM marts.mart_league_table"))
-        conn.execute(text("DELETE FROM marts.mart_league_season"))
+        insert_result(conn, resource_type="model", status="success")
+        conn.execute(
+            text(
+                "UPDATE meta.dq_results SET executed_at = '2036-01-02 03:04+00' "
+                "WHERE id = (SELECT max(id) FROM meta.dq_results)"
+            )
+        )
     forget()
-    yield
-    with engine.begin() as conn:
-        for table in tables:
-            conn.execute(text(f"TRUNCATE marts.{table}"))
-            conn.execute(text(f"INSERT INTO marts.{table} TABLE public.kept_{table}"))
-            conn.execute(text(f"DROP TABLE public.kept_{table}"))
+    assert "Data updated: 2036-01-02 03:04 UTC." in words(run_page("overview.py").caption)
+
+
+def test_the_tables_of_home_have_room_for_the_longest_names(full_season, change):
+    """On a screen of 1440 pixels the page is 978 wide, with 16 between two columns. Only a browser
+    measures text; this adds up the widths that show_table sets, and 66 for a number."""
+    change(
+        "mart_player_season",
+        "UPDATE marts.mart_player_season SET player_name = 'Javier Hernández Balcázar', "
+        "player_nickname = NULL, team_name = 'Olympique de Marseille'",
+    )
+    change(
+        "mart_league_table",
+        "UPDATE marts.mart_league_table SET team_name = 'Olympique de Marseille'",
+    )
+    app = run_page("overview.py")
+    checked = []
+    for column in app.columns:
+        for table in column.dataframe:
+            given = json.loads(table.proto.columns)
+            needed = sum(given.get(c, {}).get("width") or 66 for c in table.value)
+            checked.append(list(table.value))
+            assert needed <= (978 + 16) * column.weight - 16, (checked[-1], needed)
+    assert checked == [["Player", "Team", "Goals"], ["Team", "xGD", "Pos"]]
+
+
+@pytest.fixture
+def one_club(full_season, change):
+    """The full season as if only the matches of Home FC were loaded, like Leverkusen's."""
+    change("mart_coverage", "UPDATE marts.mart_coverage SET coverage_class = 'single_club'")
+    change("mart_club_season", "DELETE FROM marts.mart_club_season WHERE team_id = 102")
+    change("mart_league_table", "DELETE FROM marts.mart_league_table")
+    change("mart_league_season", "DELETE FROM marts.mart_league_season")
 
 
 def test_a_club_without_its_league_has_no_position(one_club):
@@ -109,6 +218,92 @@ def test_the_league_table_is_full_or_short(full_season):
     assert full["Last 5"].tolist() == ["W D", "L D"]
     app.segmented_control[0].select("Short").run()
     assert " ".join(app.dataframe[0].value) == "Pos Team Pl W GD Pts"
+
+
+def test_the_league_band_and_table_say_which_number_is_which(full_season):
+    app = run_page("league_analysis.py", "light")
+    assert list(big_numbers(app).values()) == ["2.50", "3.0", "0.84"]
+    assert links(app.dataframe[0]) == ["Team"]
+    assert whole_columns(app.dataframe[0], "font-weight: 700") == ["Pts"]
+
+
+def test_another_league_keeps_the_open_tab(full_season, change):
+    """The browser keeps the tab of a container with the same id. Ligue 1 has a warning above the
+    tabs, which moves them: without a key that made them new ones, with the first tab open."""
+
+    def tabs_id():
+        blocks = run_page("league_analysis.py").main
+        return next(b.proto.id for b in blocks if b.type == "tab_container")
+
+    without = tabs_id()
+    change(
+        "mart_missing_matches",
+        "INSERT INTO marts.mart_missing_matches VALUES (2, 27, 'Away FC', 'Home FC', 1, 2)",
+    )
+    assert without and tabs_id() == without
+
+
+# xG, xGA, G − xG and GA − xGA of eight clubs. The first two are in the middle of the scatter plot.
+EIGHT = {
+    101: (50, 50, 1.5, -2.5),
+    102: (51, 49, -3.5, 4.5),
+    103: (80, 50, 5.5, 6.5),
+    104: (20, 50, -7.5, -8.5),
+    105: (50, 80, 9.5, -10.5),
+    106: (50, 20, -11.5, 12.5),
+    107: (75, 75, 13.5, 14.5),
+    108: (25, 25, -15.5, -16.5),
+}
+
+
+@pytest.fixture
+def eight_clubs(full_season, change):
+    names = {}
+    for club, (xg, xga, gap, gap_against) in EIGHT.items():
+        names[club] = {101: "Home FC", 102: "Away FC"}.get(club, f"Club {club}")
+        if club > 102:
+            new = {"team_id": club, "team_name": names[club]}
+            for table in ("mart_league_table", "mart_club_season"):
+                copy_row(change, table, "team_id = 101", **new)
+            copy_row(change, "mart_club_match_trend", "team_id = 101", team_id=club)
+        change(
+            "mart_league_table",
+            "UPDATE marts.mart_league_table SET xg_for = :xg, xg_against = :xga "
+            "WHERE team_id = :club",
+            club=club,
+            xg=xg,
+            xga=xga,
+        )
+        change(
+            "mart_club_season",
+            "UPDATE marts.mart_club_season SET goals_minus_xg = :gap, "
+            "goals_against_minus_xga = :gap_against WHERE team_id = :club",
+            club=club,
+            gap=gap,
+            gap_against=gap_against,
+        )
+    return names
+
+
+def test_the_scatter_plot_names_the_clubs_far_from_the_average(eight_clubs):
+    scatter = run_page("league_analysis.py").get("vega_lite_chart")[0]
+    named, _ = drawn(scatter, "text")
+    dots, _ = drawn(scatter, "circle")
+    assert sorted(named["team_name"]) == [f"Club {n}" for n in range(103, 109)]
+    assert len(dots) == 8
+
+
+def test_each_gap_chart_shows_its_own_gap_on_the_right_side(eight_clubs):
+    charts = run_page("league_analysis.py").get("vega_lite_chart")[1:]
+    of_each = [("G − xG", "xG", 2), ("GA − xGA", "xGA", 3)]
+    for chart, (title, other, at) in zip(charts, of_each, strict=True):
+        data, encoding = drawn(chart, "bar")
+        assert encoding["x"]["title"] == title
+        shown = data.set_index("team_name")[[encoding["x"]["field"], "side"]]
+        assert dict(zip(shown.index, shown.itertuples(index=False, name=None), strict=True)) == {
+            eight_clubs[club]: (v[at], f"{'More' if v[at] > 0 else 'Fewer'} than {other}")
+            for club, v in EIGHT.items()
+        }
 
 
 def test_last_5_are_the_latest_five_the_oldest_first(full_season, engine):
@@ -173,6 +368,20 @@ def test_club_results_are_told_from_the_side_of_the_club(
     assert shown["H/A"].tolist() == venues
     assert shown["Score"].tolist() == scores
     assert shown["Result"].tolist() == results
+
+
+def test_the_club_band_and_results_tell_for_from_against(full_season):
+    app = run_page("club_analysis.py", "light", club="101")
+    assert big_numbers(app) == {
+        "Pts": "4",
+        "W – D – L": "1 – 1 – 0",
+        "GF – GA": "3 – 2",
+        "xGD": "-0.6",
+    }
+    results = next(d for d in app.dataframe if "H/A" in d.value)
+    # The same numbers as in the bars of the match, see test_the_bars_compare_the_teams.
+    assert results.value[["xG", "xGA"]].iloc[0].round(2).tolist() == [0.45, 0.85]
+    assert links(results) == ["Date", "Opponent", "Score"]
 
 
 def test_the_season_shot_map_opens_with_goals_only(full_season):
@@ -292,3 +501,25 @@ def test_the_biggest_chances_come_first(full_season):
     chances = app.dataframe[0].value
     assert chances["Player"].tolist() == ["Özil", "Player 1010", "Player 2010"]
     assert chances["Min"].tolist() == ["86'", "11'", "26'"]
+
+
+def test_the_tables_of_shots_open_what_they_name(full_season):
+    app = run_page("match_explorer.py", "light", match="9000001")
+    assert [links(t) for t in app.dataframe] == [["Team", "Player"]] * 2
+    app = run_page("player_analysis.py", "light", player="1010-101")
+    assert [links(t) for t in app.dataframe] == [[], ["Opponent"], ["Date", "Opponent"]]
+
+
+def test_three_biggest_chances_of_a_match_and_five_of_a_player(full_season, change):
+    for i in range(5):
+        copy_row(
+            change,
+            "mart_match_shots",
+            "match_id = 9000001 AND player_id = 1010 AND event_index < 9000",
+            event_index=9000 + i,
+            xg=0.9 - i / 100,
+        )
+    chances = run_page("match_explorer.py", match="9000001").dataframe[0].value
+    assert chances["xG (StatsBomb, temporary)"].tolist() == [0.9, 0.89, 0.88]
+    chances = run_page("player_analysis.py", player="1010-101").dataframe[1].value
+    assert len(chances) == 5

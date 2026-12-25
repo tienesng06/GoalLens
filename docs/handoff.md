@@ -3,7 +3,7 @@
 Current state of the project for a new session. Rules for this file are in
 [CLAUDE.md](../CLAUDE.md#handoff-file).
 
-**Last updated:** 2026-12-25, release `v1.0` published, UI-A approved, UI-B waiting for its review
+**Last updated:** 2026-12-25, release `v1.0` published, UI-A approved, UI-B corrected after its review
 
 ## Milestones
 
@@ -25,12 +25,12 @@ UI changes, following the approved plan [plans/ui.md](plans/ui.md) (source:
 | Part | State |
 |---|---|
 | UI-A Foundation: English, menu, pickers, links, names, colours | Done, reviewed at `a850d94`. `make lint test`: 297 tests. All 4,267 views (every league, club, player and match) show the same numbers as `f6dbcef`; the old columns of all nine marts have the same checksums |
-| UI-B The five football pages | Done, not reviewed. `make lint test`: 360 tests. All 4,267 views compared with `a850d94`: no number changed, only minutes are written as in football (`66'`, `90+5'`). `mart_match_summary` has one new column, `own_goal_times_for`; the old columns of all nine marts have the same checksums. `assert_scorers_match_score`: scorers and own goals add up to the score in all 1,551 matches |
+| UI-B The five football pages | Done; reviewed at `4ccb4af` (numbers right, small corrections asked), and the corrections wait for their review. `make lint test`: 376 tests. At 1440 pixels every table of the five pages shows all its columns for all five leagues. All 4,267 views compared with `a850d94`: no number changed, only minutes are written as in football (`66'`, `90+5'`). `mart_match_summary` has one new column, `own_goal_times_for`; the old columns of all nine marts have the same checksums. `assert_scorers_match_score`: scorers and own goals add up to the score in all 1,551 matches |
 | UI-C Technical pages, phone, documents | Not started |
 
 ## Next
 
-1. The review of UI-B, then UI-C.
+1. The review of the UI-B corrections, then UI-C.
 2. Clean the git history following [plans/public.md](plans/public.md), once, just before going public.
    Then the owner makes the repository public. Never force-push the current repository.
 
@@ -87,7 +87,9 @@ because it counts distinct wrong values. Both are in `core.flagged_events`.
 - The images in `docs/img` and the numbers in the article are copies. After a change of model or data, run the
   article's SQL and `scripts/leicester_figures.py` again and retake the screenshots.
 - Streamlit fits a table column to its first rows, so `show_table` sets the width of name columns itself. A
-  click on the "Min" header sorts it as text (`10'` before `2'`).
+  click on the "Min" header sorts it as text (`10'` before `2'`). After changing columns or a layout, compare
+  `scrollWidth` with `clientWidth` of `.dvn-scroller` in a browser: no automatic test measures text. At 390
+  pixels some tables of Home still scroll sideways (UI-C).
 - The colours of chosen buttons in `page_style` rely on attributes inside Streamlit's HTML (`data-selected`).
   After upgrading Streamlit, choose a situation on Matches in both themes and look at the label.
 - No loaded season is `sparse`: that path is tested on synthetic data only.
