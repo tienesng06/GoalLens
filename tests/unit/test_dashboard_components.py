@@ -1,6 +1,7 @@
 """Dashboard logic that needs no database."""
 
 import hashlib
+import re
 from types import SimpleNamespace
 
 import pandas as pd
@@ -9,7 +10,7 @@ from PIL import Image
 
 from components import theme
 from components.common import LOGO, build_problems, xg_label, xg_note_text, xg_source_text
-from components.pitch import GOAL, shot_map
+from components.pitch import GOAL, NO_GOAL, shot_map
 
 
 def build(*rows):
@@ -112,6 +113,14 @@ def test_the_palette_follows_the_browser(monkeypatch, told, used):
     assert contrast(theme.PALETTES["dark"].surface, "#000000") < 2  # the dark one is dark
 
 
+@pytest.mark.parametrize("used", theme.PALETTES)
+def test_captions_have_their_full_colour(monkeypatch, used):
+    """Streamlit fades captions, which would undo the contrast measured above."""
+    monkeypatch.setattr(theme.st, "context", SimpleNamespace(theme=SimpleNamespace(type=used)))
+    rule = re.search(r"stCaptionContainer'\] {([^}]*)}", theme.page_style()).group(1)
+    assert rule == f"color: {theme.PALETTES[used].grey}; opacity: 1"
+
+
 def test_the_goallens_logo_contrasts_with_its_theme():
     """Dark ink on light, white ink on dark: swapped files would be nearly invisible."""
 
@@ -140,6 +149,28 @@ def test_shot_map_leaves_out_invalid_locations_and_fits_long_shots():
     assert (
         "height / 85" in chart.to_dict()["layer"][1]["encoding"]["y"]["scale"]["domain"][0]["expr"]
     )
+
+
+@pytest.mark.parametrize("used", theme.PALETTES)
+def test_a_goal_is_a_filled_green_dot_and_a_miss_a_hollow_ring(monkeypatch, used):
+    monkeypatch.setattr(theme.st, "context", SimpleNamespace(theme=SimpleNamespace(type=used)))
+    shots = [SHOT | {"x": 110.0, "y": 10.0, "is_goal": goal} for goal in (True, False)]
+    chart = shot_map(pd.DataFrame(shots), "xG")
+    results = chart.layer[1].data.set_index("is_goal")["result"].to_dict()
+    assert results == {True: GOAL, False: NO_GOAL} == {True: "Goal", False: "No goal"}
+    encoding = chart.to_dict()["layer"][1]["encoding"]
+    scales = [encoding[channel]["scale"] for channel in ("fill", "stroke")]
+    fill, stroke = (dict(zip(s["domain"], s["range"], strict=True)) for s in scales)
+    palette = theme.PALETTES[used]
+    assert fill == {"Goal": palette.green, "No goal": "transparent"}
+    assert stroke == {"Goal": palette.green, "No goal": palette.grey}
+
+
+def test_each_situation_has_its_own_name():
+    names = {"open_play": "Open play", "set_piece": "Set piece", "penalty": "Penalty"}
+    shots = [SHOT | {"x": 110.0, "y": 10.0, "situation": situation} for situation in names]
+    shown = shot_map(pd.DataFrame(shots), "xG").layer[1].data["situation"]
+    assert shown.tolist() == list(names.values())
 
 
 @pytest.mark.parametrize("used", theme.PALETTES)

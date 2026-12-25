@@ -106,8 +106,8 @@ def choose(label, key, options, **kw):
 | Home | Một câu nói web là gì. Trận, cú sút, bàn thắng lên đầu. Ba bảng năm dòng của giải đang chọn: Top scorers, Best xGD, Biggest wins, bấm được. Log loss, Brier, ROC-AUC chuyển sang xG model | UI-05, 06, 11, 12 |
 | Leagues | Ba tab: Table, xG analysis, Compare leagues (**không có xG**). Bảng `Pos Team Pl W D L GF GA GD Pts Last 5 xGD xG rank vs xG`, nút Short / Full. Short là `Pos Team Pl W GD Pts` | UI-20, 21, 26, 27, 28 |
 | Clubs | Dải đầu: hạng, Pts, W – D – L, GF – GA, xGD. Bảng Results có H/A, tỉ số, W/D/L, xG – xGA. Câu "Conceded 12.6 fewer than expected" thay cột "Cách đọc" | UI-16, 23, 24, 25 |
-| Players | Ba số lớn: Goals, xG, Non-penalty G − xG. Shot map cạnh Per 90 và Biggest chances. Bảng cú sút có Opponent | UI-13, 14, 15, 17 |
-| Matches | Tỉ số lớn, người ghi bàn và phút. Thanh so sánh xG, npxG, Shots. Giải thích vì sao xG của StatsBomb khác | UI-08, 31, 33 |
+| Players | Ba số lớn: Goals, xG, Non-penalty G − xG. Shot map cạnh Per 90 và Biggest chances. Bảng cú sút có Opponent. Lọc cú sút theo tình huống | UI-13, 14, 15, 17, 32 |
+| Matches | Tỉ số lớn, người ghi bàn và phút. Thanh so sánh xG, npxG, Shots. Giải thích vì sao xG của StatsBomb khác. Lọc cú sút theo tình huống, thay ô lọc "Shot type" | UI-08, 31, 32, 33 |
 
 - **Last 5** xếp từ cũ tới mới và phải ghi rõ điều đó.
 - **Phút:** StatsBomb đếm từ 0, bóng đá đếm từ 1, nên phút hiển thị là `minute + 1`. Bù giờ viết `45+2'`, `90+5'` theo cột
@@ -115,6 +115,10 @@ def choose(label, key, options, **kw):
   tooltip, để cùng một bàn không có hai phút khác nhau. Không đổi cột trong mart.
 - **Phản lưới:** dữ liệu không có tên người đá. Ghi "Own goal 34'" cho đội được hưởng. Số người ghi bàn cộng phản lưới phải
   bằng tỉ số ở mọi trận; viết dbt test cho điều này. Dashboard chỉ đọc `marts`, nên cần đưa phản lưới vào mart.
+- **Lọc theo tình huống** (UI-32): đúng ba nhóm của mart, Open play, Set piece, Penalty, không thêm nhóm thứ tư. Ở Matches, bộ
+  lọc này thay ô lọc "Shot type"; cột "Shot type" trong bảng cú sút vẫn giữ để nhận ra đá phạt trực tiếp. Bộ lọc chỉ đổi shot
+  map và danh sách cú sút. Các số tổng của trận và của cầu thủ không đổi theo, và trang phải nói rõ điều đó. Nhãn đã chọn của
+  bộ lọc phải đạt tương phản 4,5:1 ở cả Light và Dark.
 - **Đội chưa đủ mùa** (Leverkusen): không hiện hạng.
 - Ligue 1: cảnh báo ba trận thiếu vẫn nằm trên bảng xếp hạng.
 - Ô trống hiện "–", không hiện `None`. Tên đội không bị cắt ở 1440 px. (LỖI-06, 07)

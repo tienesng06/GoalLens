@@ -3,7 +3,7 @@
 Current state of the project for a new session. Rules for this file are in
 [CLAUDE.md](../CLAUDE.md#handoff-file).
 
-**Last updated:** 2026-12-25, release `v1.0` published, UI-A waiting for its review
+**Last updated:** 2026-12-25, release `v1.0` published, UI-A waiting for its second review
 
 ## Milestones
 
@@ -24,13 +24,13 @@ UI changes, following the approved plan [plans/ui.md](plans/ui.md) (source:
 
 | Part | State |
 |---|---|
-| UI-A Foundation: English, menu, pickers, links, names, colours | Done, not reviewed. `make lint test`: 284 tests. All 4,267 views (every league, club, player and match) show the same numbers as `f6dbcef`; the old columns of all nine marts have the same checksums |
+| UI-A Foundation: English, menu, pickers, links, names, colours | Done. First review, at `7c02c8b`: no error in the pages, but 14 injected bugs passed the tests. Tests for all 14 are added, each seen red; not approved yet. `make lint test`: 297 tests. All 4,267 views (every league, club, player and match) show the same numbers as `f6dbcef`; the old columns of all nine marts have the same checksums |
 | UI-B The five football pages | Not started |
 | UI-C Technical pages, phone, documents | Not started |
 
 ## Next
 
-1. The review of UI-A, then UI-B and UI-C. UI-32 (filter shots by situation) is in no part of the plan yet.
+1. The review of UI-A, then UI-B and UI-C.
 2. Clean the git history following [plans/public.md](plans/public.md), once, just before going public.
    Then the owner makes the repository public. Never force-push the current repository.
 
@@ -48,9 +48,10 @@ because it counts distinct wrong values. Both are in `core.flagged_events`.
 ## Known limits and open questions
 
 - Until UI-C, SPEC §12, the README, the module documents and `docs/img` describe the dashboard before UI-A.
-- `app/components/choices.py` holds the pickers. AppTest cannot click a table cell or press Back: after
-  changing it, `show_table` or the Streamlit version, try both in a browser, and that a link opens in a
-  new window.
+- AppTest cannot click a table cell or press Back: after changing `app/components/choices.py`, `show_table`
+  or the Streamlit version, try both in a browser, and open a link in a new window.
+- For UI-B: the chosen label of the "Shot type" box is white on the primary colour, contrast 3.35:1 in Dark
+  and 4.41:1 in Light; it needs 4.5:1 (plan, section 6).
 - After opening a page from the menu, Back needs two presses: Streamlit first adds the bare address.
 - With "All clubs", typing two team names finds no match. Choose one club, then type the other.
 - The repository is private. Making it public is the owner's decision. The history still holds the author's email and two

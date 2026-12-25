@@ -327,6 +327,21 @@ def test_league_page_shows_the_table(full_season):
 
 
 @pytest.mark.parametrize(
+    ("name", "limit"),
+    [
+        ("player_analysis.py", "G − xG over one season is mostly luck"),
+        ("player_analysis.py", "Per 90 uses real time played"),
+        ("club_analysis.py", "G − xG over one season is mostly luck"),
+        ("league_analysis.py", "Goals minus xG over one season is mostly luck"),
+        ("match_explorer.py", "own goals in the team's favour, which have no xG"),
+    ],
+)
+def test_the_limits_of_the_figures_are_on_the_page(full_season, name, limit):
+    """As text, not only in a tooltip."""
+    assert limit in words(run_page(name).caption)
+
+
+@pytest.mark.parametrize(
     ("name", "charts"),
     [
         ("overview.py", 0),
@@ -404,6 +419,7 @@ def test_league_page_compares_leagues_without_xg(full_season, engine):
     outcomes = compared[["Home win %", "Draw %", "Away win %"]]
     assert outcomes.iloc[1].tolist() == [50, 30, 20]
     assert not [name for name in compared if "xg" in name.lower()]
+    assert "No xG here: the model is not validated for every league" in words(app.caption)
 
 
 def test_overview_without_a_successful_load_or_a_recorded_build(built, engine):
@@ -496,12 +512,27 @@ def test_players_open_on_the_top_scorer_and_are_listed_by_goals(full_season, eng
     assert "most goals first" in app.selectbox[2].label
 
 
+def test_players_level_on_goals_are_listed_by_minutes(full_season, engine):
+    players = repository.players(engine, 2, 27)
+    figures = dict(
+        zip(
+            players["player_name"] + " — " + players["team_name"],
+            zip(players["goals"], players["minutes_played"], strict=True),
+            strict=True,
+        )
+    )
+    options = run_page("player_analysis.py").selectbox[2].options
+    listed = [figures[option.split(" (")[0]] for option in options]
+    assert len(listed) == len(players) and listed == sorted(listed, reverse=True)
+
+
 def test_the_club_picker_limits_players_and_matches(full_season):
     app = run_page("player_analysis.py", club="102")
     assert all("Home FC" not in option for option in app.selectbox[2].options)
     everyone = run_page("player_analysis.py")
     assert len(app.selectbox[2].options) < len(everyone.selectbox[2].options)
-    assert len(run_page("match_explorer.py", club="101").selectbox[2].options) == 2
+    for club in ("101", "102"):  # at home in both matches, and away in both
+        assert len(run_page("match_explorer.py", club=club).selectbox[2].options) == 2
 
 
 def test_a_player_is_shown_by_nickname_and_found_by_every_name(full_season, engine):

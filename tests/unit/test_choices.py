@@ -7,6 +7,7 @@ from types import SimpleNamespace
 
 import pandas as pd
 import pytest
+from streamlit.testing.v1 import AppTest
 
 from components import common
 from components.choices import aliases, plain
@@ -78,6 +79,42 @@ def test_a_click_on_a_club_without_a_page_stays_and_says_why(clicked):
     common.open_link("opponent_name", ROW)
     assert "_open" not in clicked.state
     assert "Sunderland has no club page" in clicked.toasts[0]
+
+
+def test_a_click_opens_the_row_that_was_clicked(clicked, monkeypatch):
+    tables = []
+    monkeypatch.setattr(common.st, "dataframe", lambda *_, **options: tables.append(options))
+    monkeypatch.setattr(common.st, "caption", lambda *_: None)
+    rows = pd.DataFrame([{"team_id": 22, "team_name": "Leicester City"}, ROW])
+    common.show_table(rows, {"team_name": "Team"}, links=("team_name",))
+    cells = SimpleNamespace(selection=SimpleNamespace(cells=[(1, "Team")]))
+    clicked.state[tables[0]["key"]] = cells
+    tables[0]["on_select"]()
+    assert clicked.state["_open"] == ("club_analysis", {"league": "2-27", "club": "1"})
+
+
+def accented_clubs():
+    import pandas as pd
+
+    from components.choices import pick_club, pick_match, run_page
+
+    def page():
+        pick_club(pd.DataFrame({"team_id": [1], "team_name": ["Málaga"]}))
+        match = {"match_id": 9, "match_date": pd.Timestamp("2015-08-08")}
+        home = {"home_id": 1, "home": "Málaga", "home_goals": 2}
+        away = {"away_id": 2, "away": "Atlético Madrid", "away_goals": 1}
+        pick_match(pd.DataFrame([match | home | away]), None)
+
+    run_page(page)
+
+
+def test_clubs_and_matches_are_found_without_accents():
+    """The picker searches the text of its options, so the plain spelling must be in it."""
+    app = AppTest.from_function(accented_clubs).run()
+    assert not app.exception
+    club, match = (box.options for box in app.selectbox)
+    assert club == ["Málaga (Malaga)"]
+    assert match == ["8 Aug 2015 · Málaga 2–1 Atlético Madrid (Malaga, Atletico Madrid)"]
 
 
 def test_no_vietnamese_is_left_in_the_app():
