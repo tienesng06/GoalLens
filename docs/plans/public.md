@@ -1,24 +1,35 @@
 # Kế hoạch public repository
 
-Owner chốt ngày 2026-12-24. **Chưa thực hiện.**
+Owner chốt ngày 2026-12-24. **Đã làm sạch lịch sử ngày 2026-12-26.** Phần còn lại ở cuối file.
 
 - Làm một lần, sau khi xong UI, ngay trước khi public.
-- Không force-push repo hiện tại.
+- Không force-push, không sửa lịch sử repo cũ. Repo cũ đổi tên thành `goallens-private` và luôn private.
+- Lịch sử sạch nằm ở một repo mới tên `goallens`. Lý do: force-push lên cùng repo vẫn có thể để lại commit cũ trên GitHub.
 
-## Kế hoạch public
+## Đã làm
 
-Chuẩn bị public repo. Không sửa hay force-push repo hiện tại. Dừng chờ owner trước khi đổi tên, tạo repo và public.
+1. **Viết lại lịch sử** bằng `git filter-repo` trên một bản `git clone --mirror`, chỉ giữ `main` và tag `v1.0`:
+   - email cá nhân của owner và tác giả "Claude" đều thành tên của owner với địa chỉ noreply của GitHub;
+   - xóa dòng `Co-Authored-By: Claude` và `Claude-Session:` ở hai commit `81acede` và `6c54ca6`.
+2. **So với bản gốc:** 85 commit; tree, ngày, thứ tự và tiêu đề của từng commit giống hệt. Lời nhắn chỉ khác ở hai commit
+   trên và ở bốn commit có nhắc mã commit khác, do filter-repo tự đổi mã.
+3. **Quét mọi object**, kể cả tag và object không còn nhánh nào trỏ tới:
 
-1. Clone --mirror đầy đủ (không shallow) ra thư mục tạm, dùng git filter-repo trên bản đó:
-   - mailmap: email thật của owner và noreply@anthropic.com đều thành địa chỉ noreply GitHub của owner;
-   - xóa các dòng "Co-Authored-By: Claude" và "Claude-Session:" trong lời nhắn commit.
-2. Kiểm: số commit và tree của từng commit giống bản gốc; quét mọi object, kể cả tag: 0 email thật, 0 link phiên.
-   Chạy cùng phép quét trên bản gốc, phải ra lớn hơn 0.
-3. Dùng commit-map của filter-repo để sửa mã commit cũ trong docs/ và reports/evaluation.md, trong một commit mới.
-   Sửa câu trong handoff nói lịch sử còn email và link phiên.
-   Sửa cả hai chỗ ghi quyết định cũ là giữ nguyên lịch sử: docs/plans/m6.md (hai câu ở phần bảo mật và phần quyết định
-   của owner) và docs/modules/06_delivery.md (dòng 'Email và link phiên Claude trong lịch sử'). Tìm theo nội dung, vì số
-   dòng có thể đã đổi.
-4. Owner đổi tên repo cũ thành goallens-private (vẫn private), rồi tạo repo goallens mới, private. Push main và tag,
-   tạo lại release với đúng file dbt_docs.html cũ (so sha256). CI phải xanh.
-5. Reviewer quét repo mới. Đạt thì owner tự chuyển public.
+   | | Bản gốc | Bản sạch |
+   |---|---|---|
+   | Dòng chứa email cá nhân trong commit và tag | 141 | 0 |
+   | Link phiên Claude | 2 | 0 |
+   | Email cá nhân trong nội dung file | 0 | 0 |
+   | Người ghi trong commit và tag | 3 | 1 |
+
+4. **Sửa tài liệu** trong một commit: 35 mã commit cũ ở 11 file đổi sang mã mới, và các câu nói lịch sử còn giữ email.
+   Commit nguồn của `feedback_UI.md` nằm ở nhánh không chuyển sang, nên thay bằng bản cherry-pick của nó, `8af819c`.
+5. **Bảo mật:** `gitleaks` trên cả lịch sử mới ra 0 secret; cài một token giả vào repo khác thì nó báo. Đọc lại toàn bộ code
+   ứng dụng, không thấy lỗ hổng khai thác được. `make lint` đạt, `make test` đạt 429 test.
+
+## Còn lại
+
+1. Push đúng `main` và tag `v1.0` lên repo mới khi repo còn private.
+2. Tạo lại release `v1.0` với đúng file `dbt_docs.html` cũ, so sha256 (`dd05ee5e…ab92e`).
+3. CI xanh. Clone mới từ GitHub và quét lại như bước 3.
+4. Reviewer quét repo mới. Đạt thì owner tự chuyển public.

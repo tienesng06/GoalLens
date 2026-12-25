@@ -6,7 +6,7 @@ Written by `goallens model evaluate logreg-7a06c100e7bb`. Model: logistic regres
 
 | Evaluated at (UTC) | Code commit | Test matches already used by |
 |---|---|---|
-| 2026-12-22T14:01:34+00:00 | `05d9b2c57cd6` | none |
+| 2026-12-22T14:01:34+00:00 | `d7454b84ab96` | none |
 
 ## Partitions
 

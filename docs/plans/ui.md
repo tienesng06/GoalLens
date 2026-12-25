@@ -2,7 +2,7 @@
 
 Owner duyệt ngày 25/12/2026.
 
-Nguồn: `docs/feedback_UI.md` ở `2358fd0`, đã được reviewer kiểm trên bản `1312946` với dữ liệu thật.
+Nguồn: `docs/feedback_UI.md` ở `8af819c`, đã được reviewer kiểm trên bản `1db33ce` với dữ liệu thật.
 Mã LỖI-xx và UI-xx trỏ về file đó. Kế hoạch này thắng khi hai file khác nhau.
 
 ## 1. Quyết định của owner
@@ -49,7 +49,7 @@ Mã LỖI-xx và UI-xx trỏ về file đó. Kế hoạch này thắng khi hai f
   mọi tên phải qua `html.escape`.
 
 ## 5. Phần UI-A: nền móng
-1. Đưa `docs/feedback_UI.md` vào `main` (cherry-pick `2358fd0`). Lưu kế hoạch này ở `docs/plans/ui.md`, link từ handoff.
+1. Đưa `docs/feedback_UI.md` vào `main` (cherry-pick `8af819c`). Lưu kế hoạch này ở `docs/plans/ui.md`, link từ handoff.
 2. **Tiếng Anh** cho mọi chữ trên bảy trang, biểu đồ, tooltip và thông báo. Cảnh báo rút ngắn theo mục 6.3, **không bỏ
    câu nào**.
 3. **Menu hai nhóm:** Football (Home, Leagues, Clubs, Players, Matches), About the data (xG model, Data quality).

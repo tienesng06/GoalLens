@@ -1,6 +1,6 @@
 # Góp ý giao diện GoalLens từ một người dùng thử
 
-- **Ngày dùng thử:** 2026-12-25, trên bản code `1312946`, máy Mac, trình duyệt trong app.
+- **Ngày dùng thử:** 2026-12-25, trên bản code `1db33ce`, máy Mac, trình duyệt trong app.
 - **Vai:** người mê bóng đá, theo dõi Premier League, biết xG là gì, không biết code. Tôi không đọc code,
   README hay SPEC trước khi thử.
 - **Người đọc:** reviewer, để lập kế hoạch sửa UI cho builder. File này đủ nghĩa khi không có ảnh chụp.

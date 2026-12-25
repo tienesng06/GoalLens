@@ -116,7 +116,7 @@ Premier League giữ nguyên sau khi thêm giải.
 - **Không biết trước:** reviewer nạp thử thì trận 3825739 của La Liga làm hỏng `int_pitch_changes`. Bale vào lại
   sân ngay sau khi hiệp 1 kết thúc, hai mốc trùng thời điểm bị đảo, và số phút thành 137,64 thay vì 44,59. Phải
   sửa một file `.sql` trước khi nạp ([tài liệu M2](02_staging_core.md)).
-- Sau đó, commit nạp bốn giải (`863f235`) chỉ có cấu hình.
+- Sau đó, commit nạp bốn giải (`8c44f4d`) chỉ có cấu hình.
 
 Điều này đúng cho bốn giải đã nạp. Giải thứ sáu vẫn có thể có tình huống chưa gặp.
 
@@ -130,7 +130,7 @@ Mô hình chỉ học Premier League, và chất lượng của nó ở bốn gi
   không phân biệt được. Bảng so sánh các giải không có xG vì lý do này.
 - **Một lần nhìn thấy ngoài ý muốn.** Mục Penalty của trang xG model từng cộng penalty của mọi giải đã
   nạp, nên khi nạp giải mới nó thành một kết quả của mô hình trên giải mới. Tổng này đã bị nhìn thấy một lần khi
-  kiểm trang, và không dùng để chọn gì. Từ `56259a3` mục đó chỉ tính `training_scope` của mô hình.
+  kiểm trang, và không dùng để chọn gì. Từ `568b5b4` mục đó chỉ tính `training_scope` của mô hình.
 
 ### Hiệu năng năm giải (giây, máy yên, chạy bằng lệnh trực tiếp)
 
@@ -216,11 +216,11 @@ một database tạm dựng từ fixture.
 | 12. Trả lại file, chạy DAG | Xanh, mart như cũ |
 | 13. Giữ lock từ session khác, chạy DAG | `load_raw` đỏ ngay: `another goallens command is running; try again when it has finished`. Mart giữ nguyên |
 | 14. Bỏ mọi biến Airflow khỏi `.env`, chạy `make up pipeline` | Chạy bình thường |
-| 15. Trong container, bằng user của task (UID 50000 và 1000): thêm một DAG, sửa và xóa `transform.py` | Trước khi sửa: **làm được cả ba**, 225 trên 226 đường dẫn ghi được. Sau `a166ac2`: `Permission denied` cả ba |
-| 16. `transform` có `skip_on_exit_code=1`; `build_marts` có `trigger_rule="all_done"`; `extract` có `SCOPE` riêng trong `env` | Trước `5536c8c`: 4 test DAG vẫn xanh ở cả ba. Nay `make test-dags` fail ở cả ba |
+| 15. Trong container, bằng user của task (UID 50000 và 1000): thêm một DAG, sửa và xóa `transform.py` | Trước khi sửa: **làm được cả ba**, 225 trên 226 đường dẫn ghi được. Sau `55e299e`: `Permission denied` cả ba |
+| 16. `transform` có `skip_on_exit_code=1`; `build_marts` có `trigger_rule="all_done"`; `extract` có `SCOPE` riêng trong `env` | Trước `7389d32`: 4 test DAG vẫn xanh ở cả ba. Nay `make test-dags` fail ở cả ba |
 
 Reviewer cài thêm 7 lỗi mà 236 test lúc đó vẫn xanh. Nặng nhất: chỉ cần một giải thiếu trận là thứ hạng của
-**mọi** giải không còn được so. Cả bảy nay đã có test (`17986af`).
+**mọi** giải không còn được so. Cả bảy nay đã có test (`d35279f`).
 
 ## 7. Câu hỏi tự kiểm tra
 

@@ -67,7 +67,7 @@ liệu, hình, hai logo và bảng từ Wikipedia (CC BY-SA 4.0) được liệt
 
 ### dbt docs không nằm trong git
 Một file 3,3 MB, đổi mỗi lần tạo, và GitHub không hiển thị HTML. Nó được đính vào
-[Release `v1.0`](https://github.com/tienesng06/goallens/releases/tag/v1.0), trỏ vào `96201fa`. Mặc định file này ghi đường dẫn máy trong `root_path`, nên phải thay:
+[Release `v1.0`](https://github.com/tienesng06/goallens/releases/tag/v1.0), trỏ vào `5c9fdab`. Mặc định file này ghi đường dẫn máy trong `root_path`, nên phải thay:
 
 ```bash
 cd dbt/goallens && uv run --env-file ../../.env dbt docs generate --static --profiles-dir .
@@ -100,7 +100,7 @@ Kết quả chính của bài, Premier League 2015/16:
 | Thủng lưới ít hơn xG: có penalty / không penalty | 1 / 1 | 1 / 1 |
 
 ### Máy trắng
-Clone mới từ GitHub ở `82b7b93`, database, cache uv và thư mục dữ liệu đều rỗng, chỉ gõ lệnh trong README, Premier League:
+Clone mới từ GitHub ở `ef06da8`, database, cache uv và thư mục dữ liệu đều rỗng, chỉ gõ lệnh trong README, Premier League:
 
 | Bước | Giây |
 |---|---|
@@ -129,11 +129,11 @@ Clone mới từ GitHub ở `82b7b93`, database, cache uv và thư mục dữ li
 ### Quét bảo mật
 | Kiểm tra | Kết quả |
 |---|---|
-| `gitleaks` 8.30.1, 72 commit tới `82b7b93` | 0 secret. Cài hai key giả vào một repo khác thì nó báo cả hai |
+| `gitleaks` 8.30.1, 72 commit tới `ef06da8` | 0 secret. Cài hai key giả vào một repo khác thì nó báo cả hai |
 | Đọc code: SQL, subprocess, file, JavaScript, Docker, CI | Không thấy lỗ hổng khai thác được. SQL dùng tham số; không có `shell=True`; các cổng chỉ mở trên `127.0.0.1` |
 | File model (`joblib`) | Mở file có thể chạy code. Đã kiểm SHA-256 với registry; không bảo vệ khỏi người ghi được cả hai |
 | Mọi file từng có trong lịch sử | Không có `.env`, dữ liệu StatsBomb hay model; hai file `events/` là dữ liệu giả |
-| Email và link phiên Claude trong lịch sử | Có, giữ nguyên theo quyết định của owner: email tác giả ở 67 commit, link phiên ở 2 commit |
+| Email và link phiên Claude trong lịch sử | Lúc quét: email tác giả ở 67 commit, link phiên ở 2 commit. Đã xóa hết ngày 26/12/2026, xem [kế hoạch public](../plans/public.md) |
 | Metadata của ảnh | Chỉ có dpi |
 
 ## 5. Đọc code theo thứ tự
@@ -156,7 +156,7 @@ Mỗi dòng đã được chạy thật; lỗi trong code được cài trên b�
 | 4. Bỏ logo GoalLens, hoặc cố định bản sáng | Cùng test đó fail ở cả 7 trang |
 | 5. Đổi mật khẩu trong `.env` sau `make up` đầu tiên | `password authentication failed`. Lệnh `\password` trong README sửa được mà không mất dữ liệu |
 
-Trước khi có commit `ca2cfdb`, ba phép đầu **không** làm test đỏ. Reviewer tìm ra: test chỉ so mã màu dạng `#rrggbb`, nên
+Trước khi có commit `af26ce4`, ba phép đầu **không** làm test đỏ. Reviewer tìm ra: test chỉ so mã màu dạng `#rrggbb`, nên
 màu viết bằng tên lọt qua.
 
 ## 7. Câu hỏi tự kiểm tra
