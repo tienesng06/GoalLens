@@ -13,7 +13,8 @@ Match 1 (2-1): period 1 ends at 47:30 (away team's Half End at 47:29.5), period 
   play by 1010, own goal by the away keeper.
   Away: 2004 off with a Second Yellow (foul_committed), 2006 off with a Red Card (bad_behaviour)
   timed after the period 1 Half End; 2016 comes on. Penalty goal by 2013. A pass at [120.9, 2.8].
-  Lineups keep "Final Whistle" for the sent-off players. Player 1003 is spelled "O'Name".
+  Lineups keep "Final Whistle" for the sent-off players. Player 1003 is spelled "O'Name"; 2013 has
+  a nickname, "Özil".
 Match 2 (1-1): period 1 ends at 46:10, period 2 at 45:30.
   Home: corner kick scored directly from [120.2, 1.0]; 2016 now plays for home; 1006 has a
   position spell whose periods are inverted; 1003 is spelled "O''Name", and
@@ -159,7 +160,7 @@ def lineup(team: int, starters, used, unused, names=None, countries=None, specia
             {
                 "player_id": p,
                 "player_name": names.get(p, f"Player {p}"),
-                "player_nickname": None,
+                "player_nickname": "Özil" if p == 2013 else None,
                 "jersey_number": p % 100,
                 "country": {"id": 68, "name": countries.get(p, "England")},
                 "cards": [],

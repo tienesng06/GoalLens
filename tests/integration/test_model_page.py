@@ -30,7 +30,7 @@ from tests.synthetic_shots import make_shots
 pytestmark = pytest.mark.integration
 
 VERSION = "logreg-page"
-NOTE = "không chứng minh mô hình tốt"
+NOTE = "is not proof of a good model"
 PAGE = "model_evaluation.py"
 COMPARISONS = [(o, m) for o in ("baseline", "statsbomb") for m in ("log_loss", "brier")]
 
@@ -71,7 +71,7 @@ def test_without_a_model_the_page_says_how_to_train_one(built):
     assert "make train" in words(app.info)
     assert not app.dataframe
     overview = run_page("overview.py")
-    assert "chưa kích hoạt mô hình nào" in words(overview.info)
+    assert "has not activated a model" in words(overview.info)
     assert NOTE not in everything(overview)
 
 
@@ -88,12 +88,12 @@ def test_a_model_that_was_not_evaluated_shows_no_test_result(built, engine, metr
         f=features,
     )
     app = run_page(PAGE)
-    assert "Chưa có mô hình nào được kích hoạt" in words(app.info)
+    assert "No model is active" in words(app.info)
     assert f"model evaluate {VERSION}" in words(app.warning)
-    assert "Kết quả trên tập test" not in words(app.subheader)
-    assert app.dataframe[0].value["Phần"].tolist() == [
-        "Train (học)",
-        "Validation (chọn feature)",
+    assert "Test-set results" not in words(app.subheader)
+    assert app.dataframe[0].value["Part"].tolist() == [
+        "Train (learning)",
+        "Validation (choosing features)",
     ]
     assert "55/63 = **0.873**" in words(app.markdown)
     assert "Premier League 2015/2016" in words(app.markdown)
@@ -108,7 +108,7 @@ def test_an_active_model_the_marts_do_not_use_yet_is_a_warning(built, engine, me
     )
     for name in ("overview.py", PAGE):
         app = run_page(name)
-        assert f"đang active là `{VERSION}`" in words(app.warning)
+        assert f"active model is `{VERSION}`" in words(app.warning)
         assert "`statsbomb`" in words(app.warning) and "make score marts" in words(app.warning)
         assert NOTE not in everything(app)
 
@@ -120,17 +120,17 @@ def test_the_page_shows_the_registered_test_metrics(built, metrics):
         metrics[1]["metrics"][name]["log_loss"] for name in ("baseline", "model", "statsbomb")
     ]
     compared = app.dataframe[1].value
-    assert compared["Mô hình trừ dự đoán kia"].tolist() == [
+    assert compared["Difference"].tolist() == [
         f"{metrics[1]['model_minus'][other][loss]['difference']:+.4f}"
         for other, loss in COMPARISONS
     ]
-    assert compared["Mô hình GoalLens"].tolist() == [
-        "Tốt hơn",
-        "Chưa thấy khác biệt",
-        "Kém hơn",
-        "Chưa thấy khác biệt",
+    assert compared["GoalLens model"].tolist() == [
+        "Better",
+        "No clear difference",
+        "Worse",
+        "No clear difference",
     ]
-    assert "được dùng cho logreg-0" in words(app.markdown)
+    assert "been used for logreg-0" in words(app.markdown)
 
 
 def test_the_theme_changes_colours_only_on_the_model_page(built):
@@ -145,13 +145,14 @@ def test_every_page_names_the_model_once_the_marts_use_it(built, engine, setting
     for name in PAGES:
         app = run_page(name)
         page = everything(app)
-        assert "tạm thời" not in page, name
-        assert "đang active là" not in page, name
+        assert "temporary" not in page, name
+        assert "active model is" not in page, name
         assert (NOTE in page) == (name != "data_quality.py"), name
+        assert f"xG model: GoalLens · {VERSION}" in words(app.main.caption), name
     app = run_page("match_explorer.py")
-    assert {f"xG (mô hình {VERSION})", "xG (StatsBomb)"} <= set(app.dataframe[0].value.columns)
+    assert {"xG", "xG (StatsBomb)"} <= set(app.dataframe[0].value.columns)
     # One penalty in the fixtures, scored, given 0.75.
-    assert "Trên Premier League 2015/2016, 1 penalty nhận 0.8 xG và có 1 bàn" in words(
+    assert "In Premier League 2015/2016, 1 penalty got 0.8 xG and brought 1 goal" in words(
         run_page(PAGE).markdown
     )
 
@@ -163,7 +164,7 @@ def test_pages_say_that_the_model_has_not_seen_a_league(built, engine):
     for name in PAGES:
         page = everything(run_page(name))
         assert NOTE not in page, name
-        unseen = "chưa học trận nào của Premier League 2015/2016" in page
+        unseen = "has not seen any match of Premier League 2015/2016" in page
         assert unseen == (name != "data_quality.py"), name
 
 
@@ -185,7 +186,7 @@ def test_the_note_follows_the_model_the_marts_use_not_the_active_one(built, engi
         with engine.begin() as conn:
             conn.execute(text("DELETE FROM ml.model_registry WHERE model_version = 'logreg-newer'"))
             conn.execute(text("UPDATE ml.model_registry SET is_active = true"))
-    assert "chưa học trận nào của Premier League 2015/2016" in page
+    assert "has not seen any match of Premier League 2015/2016" in page
     assert NOTE not in page
 
 
@@ -215,7 +216,7 @@ def z_league(built, engine):
 @pytest.mark.parametrize(
     ("scope", "sentence"),
     [
-        (["2:27"], "Trên Premier League 2015/2016, 1 penalty nhận 0.8 xG và có 1 bàn"),
+        (["2:27"], "In Premier League 2015/2016, 1 penalty got 0.8 xG and brought 1 goal"),
         (["11:27"], None),  # not loaded
     ],
 )
@@ -223,16 +224,16 @@ def test_the_penalty_total_covers_only_the_training_scope(z_league, engine, scop
     update(engine, "training_scope = CAST(:s AS jsonb)", s=json.dumps(scope))
     forget()
     shown = words(run_page(PAGE).markdown)
-    assert "Mỗi quả nhận tỉ lệ thành bàn" in shown
+    assert "Each one gets the goal rate" in shown
     if sentence:
         assert sentence in shown
     else:
-        assert "penalty nhận" not in shown
+        assert "penalty got" not in shown
 
 
 def test_overview_names_the_seen_and_the_unseen_seasons(z_league, engine):
     update(engine, "training_scope = CAST(:s AS jsonb)", s=json.dumps(["2:27"]))
     forget()
-    note = words(run_page("overview.py").caption)
-    assert "số trận của Premier League 2015/2016, và" in note
-    assert "chưa học trận nào của Z League 2015/2016, và" in note
+    note = everything(run_page("overview.py"))
+    assert "of the matches of Premier League 2015/2016, and" in note
+    assert "has not seen any match of Z League 2015/2016, and" in note

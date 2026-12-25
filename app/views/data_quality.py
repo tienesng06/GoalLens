@@ -1,99 +1,104 @@
-"""Data Quality: load runs, dbt results, rejected records, schema drift and flagged rows."""
+"""Data quality: load runs, dbt results, rejected records, schema drift and flagged rows."""
 
 import streamlit as st
 
 from components.common import BUILD, read, show_table
 from goallens.db import repository
 
-SEVERAL = "nhiều model"
+SEVERAL = "several models"
 
-st.title("Data Quality")
+st.title("Data quality")
 
-st.subheader("Các lần load gần nhất")
+st.subheader("Recent loads")
 show_table(
     read(repository.latest_runs),
     {
-        "started_at": "Bắt đầu",
-        "finished_at": "Kết thúc",
-        "status": "Trạng thái",
-        "trigger": "Nguồn chạy",
-        "commit_sha": "Commit của StatsBomb",
-        "run_id": "Run",
+        "started_at": "Started",
+        "finished_at": "Finished",
+        "status": "Status",
+        "trigger": "Triggered by",
+        "commit_sha": "StatsBomb commit",
+        "run_id": "Run ID",
     },
 )
 
-st.subheader("Kết quả build gần nhất của mỗi bước")
+st.subheader("Latest build results")
 build = read(repository.latest_build)
 if build.empty:
-    st.info(f"Chưa có build nào. Chạy `{BUILD}`.")
+    st.info(f"No build yet. Run `{BUILD}`.")
 else:
     counts = build["status"].value_counts()
     for column, (status, count) in zip(st.columns(len(counts)), counts.items(), strict=True):
         column.metric(status, count)
     # A test that reads several models has no single model: name it so, never drop the row.
     build["model"] = build["model"].fillna(SEVERAL)
-    only_problems = st.checkbox("Chỉ hiện warn, fail, error và skipped")
+    only_problems = st.checkbox(
+        "Show problems only", help="Tests and models with warn, fail, error or skipped."
+    )
     if only_problems:
         build = build[~build["status"].isin(["pass", "success"])]
     show_table(
         build,
         {
-            "step": "Bước",
-            "resource_type": "Loại",
-            "node_name": "Tên",
+            "step": "Step",
+            "resource_type": "Type",
+            "node_name": "Name",
             "model": "Model",
-            "status": "Trạng thái",
-            "failures": "Số dòng vi phạm",
-            "message": "Thông báo",
+            "status": "Status",
+            "failures": "Failing rows",
+            "message": "Message",
         },
         decimals=0,
     )
 
-st.subheader("Bản ghi bị loại khi nạp")
+st.subheader("Rejected records")
 rejected = read(repository.rejected_by_reason)
 if rejected.empty:
-    st.success("Không có bản ghi nào bị loại.")
+    st.success("No record was rejected.")
 else:
     show_table(
         rejected,
         {
-            "stage": "Giai đoạn",
-            "reason_code": "Lý do",
-            "records": "Số bản ghi",
-            "latest": "Gần nhất",
+            "stage": "Stage",
+            "reason_code": "Reason",
+            "records": "Records",
+            "latest": "Last seen",
         },
     )
 
-st.subheader("Thay đổi cấu trúc JSON (schema drift)")
+st.subheader("Schema changes")
 drift = read(repository.schema_drift)
 if drift.empty:
-    st.success("Không có khóa JSON mới hoặc bị thiếu.")
+    st.success("No new or missing JSON key.")
 else:
     show_table(
         drift,
         {
-            "entity": "Loại file",
-            "key_path": "Khóa",
-            "change": "Thay đổi",
-            "files": "Số file",
-            "latest": "Gần nhất",
+            "entity": "File type",
+            "key_path": "Key",
+            "change": "Change",
+            "files": "Files",
+            "latest": "Last seen",
         },
     )
 
-st.subheader("Số dòng và dòng bị gắn cờ")
+st.subheader("Row counts and flagged rows")
 coverage = read(repository.coverage)
 show_table(
     coverage[coverage["matches_loaded"] > 0],
     {
-        "competition_name": "Giải",
-        "season_name": "Mùa",
-        "matches_loaded": "Trận",
-        "events": "Sự kiện",
-        "shots": "Cú sút",
-        "goals": "Bàn thắng",
-        "invalid_location_shots": "Cú sút ngoài sân",
-        "invalid_location_events": "Sự kiện ngoài sân",
-        "shootout_shots": "Cú sút luân lưu",
+        "competition_name": "League",
+        "season_name": "Season",
+        "matches_loaded": "Matches",
+        "events": "Events",
+        "shots": "Shots",
+        "goals": "Goals",
+        "invalid_location_shots": "Shots off the pitch",
+        "invalid_location_events": "Events off the pitch",
+        "shootout_shots": "Shootout shots",
     },
 )
-st.caption("Dòng bị gắn cờ vẫn được giữ trong core và liệt kê ở `core.flagged_events`.")
+st.caption(
+    "Off the pitch: the recorded location is outside it. Flagged rows stay in core and are listed "
+    "in `core.flagged_events`."
+)

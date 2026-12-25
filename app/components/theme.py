@@ -12,6 +12,8 @@ ASSETS = Path(__file__).parents[1] / "assets"
 class Palette:
     blue: str
     orange: str
+    green: str  # goals
+    green_text: str  # names that open a page
     ink: str  # text and strong marks
     grey: str  # secondary text, reference lines
     grid: str  # pitch lines, faint on purpose
@@ -19,8 +21,26 @@ class Palette:
 
 
 PALETTES = {
-    "light": Palette("#257de0", "#c2570c", "#191919", "#666666", "#c2c2c2", "#ffffff"),
-    "dark": Palette("#338ced", "#e76624", "#efefef", "#9c9c9c", "#454440", "#171614"),
+    "light": Palette(
+        blue="#257de0",
+        orange="#c2570c",
+        green="#1f8a3b",
+        green_text="#1c7f36",
+        ink="#191919",
+        grey="#59615d",
+        grid="#c2c2c2",
+        surface="#ffffff",
+    ),
+    "dark": Palette(
+        blue="#338ced",
+        orange="#e76624",
+        green="#2fa04f",
+        green_text="#5fd38d",
+        ink="#efefef",
+        grey="#b5b1ab",
+        grid="#454440",
+        surface="#171614",
+    ),
 }
 
 # Streamlit does not rerun the script when the theme changes, and st.context.theme may be wrong on
@@ -63,6 +83,14 @@ def colours() -> Palette:
 def logo_path(theme: str) -> Path:
     """The GoalLens logo for this theme: dark ink on light, white ink on dark."""
     return ASSETS / f"goallens_logo_{theme}.png"
+
+
+def page_style() -> str:
+    """What the theme options do not cover: captions at full strength, less space at the top."""
+    return (
+        f"<style>[data-testid='stCaptionContainer'] {{color: {colours().grey}; opacity: 1}}"
+        ".stMainBlockContainer {padding-top: 2.25rem}</style>"
+    )
 
 
 def follow_theme() -> None:

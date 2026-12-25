@@ -53,7 +53,7 @@ target-version = "py312"
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP", "SIM", "RUF"]
 
-allowed-confusables = ["–", "−", "×"]  # used in the dashboard's Vietnamese text
+allowed-confusables = ["–", "−", "×"]  # used in the dashboard's text
 
 [tool.ruff.lint.isort]
 known-first-party = ["goallens", "components", "tests"]

@@ -22,6 +22,7 @@ select
     s.team_id = m.home_team_id as is_home,
     s.player_id,
     l.player_name,
+    l.player_nickname,
     s.event_index,
     s.period,
     s.minute,

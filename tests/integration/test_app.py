@@ -28,6 +28,15 @@ pytestmark = pytest.mark.integration
 
 APP = Path(__file__).parents[2] / "app"
 PAGES = sorted(p.name for p in (APP / "views").glob("*.py"))
+TITLES = {
+    "overview.py": "GoalLens",
+    "league_analysis.py": "Leagues",
+    "club_analysis.py": "Clubs",
+    "player_analysis.py": "Players",
+    "match_explorer.py": "Matches",
+    "model_evaluation.py": "xG model",
+    "data_quality.py": "Data quality",
+}
 
 
 def forget():
@@ -45,9 +54,11 @@ def use_test_database(monkeypatch, test_db_url):
     forget()
 
 
-def run_page(name, theme=None) -> AppTest:
+def run_page(name, theme=None, **choices) -> AppTest:
     app = AppTest.from_file(str(APP / "streamlit_app.py"), default_timeout=30)
     app.context["theme"] = theme
+    for key, value in choices.items():
+        app.session_state[key] = value
     app.run()
     app.switch_page(f"views/{name}").run()
     assert not app.exception
@@ -82,8 +93,9 @@ def shown_names(app) -> list[list[str]]:
 
 
 def everything(app) -> str:
-    """All text on the page, labels and table headers included."""
+    """All text on the page, labels, tooltips and table headers included."""
     parts = [words(e) for e in (app.markdown, app.caption, app.info, app.warning, app.error)]
+    parts += [c.help for c in app.caption]
     parts += [m.label for m in app.metric] + [name for t in shown_names(app) for name in t]
     return "\n".join(parts)
 
@@ -137,7 +149,7 @@ def assert_only_the_theme_changes(name) -> int:
 
 def test_frame_shows_attribution_and_the_page(built):
     app = run_frame()
-    assert "StatsBomb Open Data" in words(app.sidebar.markdown)
+    assert "StatsBomb Open Data" in words(app.main.markdown)
     assert app.title[0].value == "page content"
     assert not app.error and not app.main.warning
 
@@ -147,7 +159,7 @@ def test_frame_explains_a_lost_connection(built, monkeypatch):
     forget()
     app = run_frame()
     assert "make up" in words(app.error)
-    assert "StatsBomb Open Data" in words(app.sidebar.markdown)
+    assert "StatsBomb Open Data" in words(app.main.markdown)
     assert not app.title
 
 
@@ -167,27 +179,26 @@ def test_frame_reports_a_build_without_results(built, engine, undo_results):  # 
     with engine.begin() as conn:
         insert_result(conn)
     app = run_frame()
-    assert "Build core gần nhất" in words(app.error)
-    assert "không biết bảng nào" in words(app.error)
-    assert "Marts chưa được build lại" in words(app.main.warning)
+    assert "The latest core build" in words(app.error)
+    assert "not known which tables changed" in words(app.error)
+    assert "The marts were not rebuilt" in words(app.main.warning)
     assert app.title[0].value == "page content"
 
 
 def test_frame_warns_about_a_load_newer_than_the_build(built, engine, undo_results):  # noqa: F811
     with engine.begin() as conn:
         add_run(conn, "success")
-    assert "load mới hơn build" in words(run_frame().main.warning)
+    assert "A load is newer than the latest build" in words(run_frame().main.warning)
 
 
 @pytest.mark.parametrize("name", PAGES)
 def test_every_page_is_in_the_frame(built, monkeypatch, name):
     logos = []
     monkeypatch.setattr(st, "logo", lambda image, **_: logos.append(Path(image).name))
-    title = "GoalLens" if name == "overview.py" else name[:-3].replace("_", " ").title()
     app = run_page(name)
-    assert app.title[0].value == title
-    assert "StatsBomb Open Data" in words(app.sidebar.markdown)
-    assert app.sidebar.get("image") and not app.sidebar.warning
+    assert app.title[0].value == TITLES[name]
+    assert "StatsBomb Open Data" in words(app.main.markdown)
+    assert app.main.get("image") and not app.sidebar.warning
     assert app.get("bidi_component")  # follow_theme; its JavaScript does not run here
     assert set(logos) == {"goallens_logo_light.png"}
     monkeypatch.setenv("POSTGRES_PORT", "1")
@@ -195,7 +206,7 @@ def test_every_page_is_in_the_frame(built, monkeypatch, name):
     logos.clear()
     app = run_page(name, "dark")
     assert "make up" in words(app.error)
-    assert "StatsBomb Open Data" in words(app.sidebar.markdown)
+    assert "StatsBomb Open Data" in words(app.main.markdown)
     assert app.get("bidi_component")
     assert set(logos) == {"goallens_logo_dark.png"}
 
@@ -205,41 +216,43 @@ def test_every_page_is_in_the_frame(built, monkeypatch, name):
 
 def test_overview_names_the_xg_source_and_the_partial_season(built):
     app = run_page("overview.py")
-    assert "xG (StatsBomb, tạm thời)" in words(app.info)
-    assert "không đủ trận" in words(app.warning)
+    assert "xG (StatsBomb, temporary)" in words(app.info)
+    assert "is incomplete" in words(app.warning)
     assert app.metric[2].value == "6"
 
 
 def test_match_explorer_filters_shots(built):
     app = run_page("match_explorer.py")
-    app.selectbox[1].select(9000002).run()
+    app.selectbox[2].select("9000002").run()
     assert len(app.dataframe[-1].value) == 3
-    assert "tọa độ ngoài sân (120.2; 1)" in words(app.caption)
+    assert "off the pitch, not drawn but counted in goals and xG: 1 at (120.2; 1)" in words(
+        app.caption
+    )
 
-    app.selectbox[2].select("Home FC").run()
-    assert app.dataframe[-1].value["Cầu thủ"].tolist() == ["Player 1007", "Player 2016"]
+    app.selectbox[3].select("Home FC").run()
+    assert app.dataframe[-1].value["Player"].tolist() == ["Player 1007", "Player 2016"]
     app.multiselect[0].select("Corner").run()
-    assert app.dataframe[-1].value["Cầu thủ"].tolist() == ["Player 1007"]
+    assert app.dataframe[-1].value["Player"].tolist() == ["Player 1007"]
 
-    app.selectbox[2].select("Away FC").run()
+    app.selectbox[3].select("Away FC").run()
     assert not app.exception
 
 
 def test_a_sparse_season_shows_player_shots_but_no_season_totals(built):
     app = run_page("player_analysis.py")
-    assert "Chỉ gồm 2 trận đã nạp" in words(app.warning)
+    assert "Covers only the 2 loaded matches" in words(app.warning)
     assert not app.metric
-    pick(app.selectbox[1], "Player 2016 — Home FC").run()
-    assert app.dataframe[-1].value["Đội"].tolist() == ["Home FC"]
-    pick(app.selectbox[1], "Player 2016 — Away FC").run()
-    assert "Không có cú sút nào" in words(app.info)
+    pick(app.selectbox[2], "2016-101", "Player 2016 — Home FC").run()
+    assert app.dataframe[-1].value["Team"].tolist() == ["Home FC"]
+    pick(app.selectbox[2], "2016-102", "Player 2016 — Away FC").run()
+    assert "No shots." in words(app.info)
 
 
 @pytest.mark.parametrize("name", ["club_analysis.py", "league_analysis.py"])
 def test_club_and_league_pages_say_why_a_season_is_missing(built, name):
     app = run_page(name)
-    assert "Chưa có mùa nào đủ trận" in app.info[0].value
-    assert "**Premier League 2015/2016** không khả dụng: quá ít trận" in app.info[1].value
+    assert "No season has enough matches" in app.info[0].value
+    assert "**Premier League 2015/2016** is not available: too few matches" in app.info[1].value
     assert not app.selectbox
 
 
@@ -268,48 +281,49 @@ def test_data_quality_shows_every_test(built, engine):
     app = run_page("data_quality.py")
     shown = app.dataframe[1].value
     assert len(shown) == len(repository.latest_build(engine))
-    row = shown[shown["Tên"] == "assert_score_reconciles"]
-    assert row["Model"].tolist() == ["nhiều model"]
+    row = shown[shown["Name"] == "assert_score_reconciles"]
+    assert row["Model"].tolist() == ["several models"]
 
 
 # Pages, full season (from here on the fixture season is full)
 
 
-def pick(selectbox, label):
-    """Select by the text the user sees."""
-    return selectbox.set_value(selectbox.options.index(label))
+def pick(selectbox, value, label):
+    """Select by id, which must be on offer under the text the user sees."""
+    assert label in selectbox.options
+    return selectbox.set_value(value)
 
 
 def test_player_page_shows_both_teams_of_a_player(full_season):
     app = run_page("player_analysis.py")
-    pick(app.selectbox[1], "Player 2016 — Home FC").run()
+    pick(app.selectbox[2], "2016-101", "Player 2016 — Home FC").run()
     assert not app.exception
-    assert "Mùa này cũng đá cho Away FC" in words(app.info)
+    assert "Also played for Away FC this season" in words(app.info)
     per_90 = app.dataframe[0].value
-    assert sorted(zip(per_90["Đội"], per_90["Cú sút"], strict=True)) == [
+    assert sorted(zip(per_90["Team"], per_90["Shots"], strict=True)) == [
         ("Away FC", 0),
         ("Home FC", 1),
     ]
-    assert "Mẫu nhỏ" in words(app.warning)
-    assert "Chỉ gồm" not in words(app.warning)
+    assert "Small sample" in words(app.warning)
+    assert "Covers only" not in words(app.warning)
 
 
 def test_club_page_follows_the_chosen_club(full_season):
     app = run_page("club_analysis.py")
     assert app.metric[0].value == "1"  # Away FC, first by name
-    app.selectbox[1].select(101).run()
+    app.selectbox[1].select("101").run()
     assert not app.exception
     assert app.metric[0].value == "4"
     sides = app.dataframe[0].value
-    assert sides["Bàn − xG"].round(2).tolist() == [1.48, 0.84]
-    assert sides["Cách đọc"].tolist() == ["dương là tốt", "dương là xấu"]
+    assert sides["G − xG"].round(2).tolist() == [1.48, 0.84]
+    assert sides["How to read"].tolist() == ["positive is good", "positive is bad"]
 
 
 def test_league_page_shows_the_table(full_season):
     app = run_page("league_analysis.py")
     table = app.dataframe[0].value
-    assert table["Câu lạc bộ"].tolist() == ["Home FC", "Away FC"]
-    assert table["Điểm"].tolist() == [4, 1]
+    assert table["Team"].tolist() == ["Home FC", "Away FC"]
+    assert table["Pts"].tolist() == [4, 1]
 
 
 @pytest.mark.parametrize(
@@ -317,7 +331,7 @@ def test_league_page_shows_the_table(full_season):
     [
         ("overview.py", 0),
         ("match_explorer.py", 2),
-        ("player_analysis.py", 0),  # the first player has no shot
+        ("player_analysis.py", 1),
         ("club_analysis.py", 2),
         ("league_analysis.py", 3),
         ("data_quality.py", 0),
@@ -328,13 +342,15 @@ def test_the_theme_changes_colours_only(full_season, name, charts):
 
 
 def test_league_page_says_how_ties_are_broken(full_season, engine):
-    assert "xét hiệu số, rồi số bàn thắng" in words(run_page("league_analysis.py").caption)
+    assert "separated by goal difference, then goals scored" in words(
+        run_page("league_analysis.py").caption
+    )
     rule = text("UPDATE marts.mart_league_table SET tiebreak = :rule")
     with engine.begin() as conn:
         conn.execute(rule, {"rule": "head_to_head"})
     try:
         forget()
-        assert "trong các trận giữa các đội đó" in words(run_page("league_analysis.py").caption)
+        assert "in the matches between those teams" in words(run_page("league_analysis.py").caption)
     finally:
         with engine.begin() as conn:
             conn.execute(rule, {"rule": "goal_difference"})
@@ -343,7 +359,7 @@ def test_league_page_says_how_ties_are_broken(full_season, engine):
 def test_pages_name_the_matches_the_source_lacks(full_season, engine):
     names = ("club_analysis.py", "league_analysis.py")
     for name in names:
-        assert "Nguồn dữ liệu thiếu" not in words(run_page(name).warning)
+        assert "missing from the source" not in words(run_page(name).warning)
     with engine.begin() as conn:
         # The last two are of another league and another season: they must not show here.
         conn.exec_driver_sql(
@@ -353,14 +369,16 @@ def test_pages_name_the_matches_the_source_lacks(full_season, engine):
     try:
         forget()
         for name in names:
-            assert "thiếu 1 trận của mùa này: Away FC 1–2 Home FC." in words(run_page(name).warning)
+            assert "1 match missing from the source: Away FC 1–2 Home FC." in words(
+                run_page(name).warning
+            )
     finally:
         with engine.begin() as conn:
             conn.execute(text("DELETE FROM marts.mart_missing_matches"))
 
 
 def test_league_page_compares_leagues_without_xg(full_season, engine):
-    assert "So sánh các giải" not in words(run_page("league_analysis.py").subheader)
+    assert "Compare leagues" not in words(run_page("league_analysis.py").subheader)
     with engine.begin() as conn:
         conn.execute(
             text(
@@ -381,9 +399,9 @@ def test_league_page_compares_leagues_without_xg(full_season, engine):
         with engine.begin() as conn:
             conn.execute(text("DELETE FROM marts.mart_league_season WHERE competition_id = 99"))
     compared = app.dataframe[-1].value
-    assert compared["Giải"].tolist() == ["Premier League", "Z League"]
-    assert compared["Chuyển hóa (%)"].round(1).tolist() == [66.7, 66.7]
-    outcomes = compared[["Thắng nhà (%)", "Hòa (%)", "Thắng khách (%)"]]
+    assert compared["League"].tolist() == ["Premier League", "Z League"]
+    assert compared["Shot conversion %"].round(1).tolist() == [66.7, 66.7]
+    outcomes = compared[["Home win %", "Draw %", "Away win %"]]
     assert outcomes.iloc[1].tolist() == [50, 30, 20]
     assert not [name for name in compared if "xg" in name.lower()]
 
@@ -411,4 +429,103 @@ def test_overview_without_a_successful_load_or_a_recorded_build(built, engine):
             )
             conn.execute(text("DROP TABLE meta.runs_away"))
     values = {m.label: m.value for m in app.metric}
-    assert values["Lần load thành công gần nhất"] == values["Build gần nhất"] == "Chưa có"
+    assert values["Last load"] == values["Last build"] == "None yet"
+
+
+# Pickers, links and names (UI-A)
+
+
+def choices(app) -> list[str]:
+    """What the pickers show, in their own words."""
+    return [box.options[box.index] for box in app.selectbox]
+
+
+def test_the_choice_is_kept_when_the_page_changes(full_season):
+    app = run_page("club_analysis.py")
+    app.selectbox[1].select("101").run()
+    app.switch_page("views/player_analysis.py").run()
+    assert choices(app)[1] == "Home FC"
+    assert app.query_params == {"league": "2-27", "club": "101", "player": "1007-101"}
+    app.switch_page("views/match_explorer.py").run()
+    assert choices(app)[1] == "Home FC"
+    app.switch_page("views/league_analysis.py").run()
+    assert app.query_params == {"league": "2-27"}  # only what this page shows
+
+
+def test_a_default_is_not_kept_as_a_choice(full_season):
+    """Clubs has no "All clubs": opening it must not replace that choice on the other pages."""
+    app = run_page("player_analysis.py", club="all", player="2016-101")
+    app.switch_page("views/club_analysis.py").run().run()
+    assert choices(app)[1] == "Away FC"
+    app.switch_page("views/player_analysis.py").run()
+    assert choices(app)[1:] == ["All clubs", "Player 2016 — Home FC"]
+
+
+def test_an_address_opens_its_choice_and_an_unknown_id_the_default(full_season):
+    def opened(**address):
+        app = AppTest.from_file(str(APP / "streamlit_app.py"), default_timeout=30).run()
+        app.switch_page("views/player_analysis.py")
+        app.query_params.update(address)
+        app.run()
+        assert not app.exception
+        return choices(app)
+
+    known = opened(league="2-27", club="101", player="2016-101")
+    assert known == ["Premier League 2015/2016", "Home FC", "Player 2016"]
+    unknown = opened(league="9-99", club="x", player="1")
+    assert unknown[:2] == ["Premier League 2015/2016", "All clubs"]
+
+
+def test_a_new_address_wins_over_the_earlier_choice(full_season):
+    """The browser's Back button changes only the address."""
+    app = run_page("club_analysis.py")
+    app.selectbox[1].select("101").run()
+    app.query_params["club"] = "102"
+    assert choices(app.run())[1] == "Away FC"
+
+
+def test_players_open_on_the_top_scorer_and_are_listed_by_goals(full_season, engine):
+    app = run_page("player_analysis.py")
+    players = repository.players(engine, 2, 27)
+    goals = dict(
+        zip(players["player_name"] + " — " + players["team_name"], players["goals"], strict=True)
+    )
+    listed = [goals[option.split(" (")[0]] for option in app.selectbox[2].options]
+    assert len(listed) == len(players) and listed == sorted(listed, reverse=True)
+    assert listed[0] > 0 and app.selectbox[2].index == 0
+    assert "most goals first" in app.selectbox[2].label
+
+
+def test_the_club_picker_limits_players_and_matches(full_season):
+    app = run_page("player_analysis.py", club="102")
+    assert all("Home FC" not in option for option in app.selectbox[2].options)
+    everyone = run_page("player_analysis.py")
+    assert len(app.selectbox[2].options) < len(everyone.selectbox[2].options)
+    assert len(run_page("match_explorer.py", club="101").selectbox[2].options) == 2
+
+
+def test_a_player_is_shown_by_nickname_and_found_by_every_name(full_season, engine):
+    players = repository.players(engine, 2, 27).set_index("player_id")
+    assert tuple(players.loc[2013, ["player_name", "full_name"]]) == ("Özil", "Player 2013")
+    app = run_page("player_analysis.py", club="102", player="2013-102")
+    assert choices(app)[2] == "Özil (Ozil, Player 2013)"
+    first = repository.match_shots(engine, 9000001)
+    assert "Özil" in first["player_name"].tolist() and "Player 2013" not in set(
+        first["player_name"]
+    )
+
+
+def test_a_click_in_a_table_opens_the_page_with_the_choice(full_season):
+    """AppTest cannot click a cell: this is the second half, after open_link."""
+    app = run_page("league_analysis.py")
+    app.session_state["_open"] = ("club_analysis", {"league": "2-27", "club": "101"})
+    app.run()
+    assert app.title[0].value == "Clubs" and choices(app)[1] == "Home FC"
+
+
+def test_tables_with_links_say_so(full_season, engine):
+    app = run_page("league_analysis.py")
+    assert "Click a green team to open its page." in words(app.caption)
+    results = repository.club_trend(engine, 2, 27, 101)
+    assert results["opponent_team_id"].tolist() == [102, 102]
+    assert results["match_id"].tolist() == [9000001, 9000002]

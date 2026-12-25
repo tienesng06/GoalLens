@@ -9,6 +9,7 @@ select
     m.match_id,
     m.match_date,
     row_number() over season_so_far as match_number,
+    m.opponent_team_id,
     m.opponent_name,
     m.is_home,
     m.goals,

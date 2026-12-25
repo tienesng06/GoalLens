@@ -1,11 +1,11 @@
-"""League Analysis: full seasons only, which is all the league marts hold."""
+"""Leagues: full seasons only, which is all the league marts hold."""
 
 import altair as alt
 import pandas as pd
 import streamlit as st
 
+from components.choices import pick_season
 from components.common import (
-    pick_season,
     read,
     show_missing_matches,
     show_table,
@@ -17,20 +17,22 @@ from components.theme import colours
 from goallens.db import repository
 
 TIEBREAKS = {
-    "goal_difference": "xét hiệu số, rồi số bàn thắng",
-    "head_to_head": "xét điểm rồi hiệu số trong các trận giữa các đội đó, rồi hiệu số chung, "
-    "rồi số bàn thắng",
+    "goal_difference": "goal difference, then goals scored",
+    "head_to_head": "points, then goal difference in the matches between those teams, then overall "
+    "goal difference, then goals scored",
 }
 
-st.title("League Analysis")
+st.title("Leagues")
 palette = colours()
 seasons = read(repository.league_seasons)
 if seasons.empty:
-    st.info("Chưa có mùa nào đủ trận để phân tích giải đấu.")
+    st.info("No season has enough matches for league analysis yet.")
     show_unavailable(seasons)
     st.stop()
 
-season = pick_season(seasons)
+league_box, *_ = st.columns(3)
+with league_box:
+    season = pick_season(seasons)
 keys = int(season.competition_id), int(season.season_id)
 table = read(repository.league_table, *keys)
 source = read(repository.xg_source)
@@ -38,19 +40,19 @@ xg = xg_label(source)
 show_missing_matches(*keys)
 
 top = st.container(horizontal=True, gap="large")
-top.metric("Bàn mỗi trận", f"{season.goals_per_match:.2f}", width="content")
-top.metric("Cú sút mỗi trận", f"{season.shots_per_match:.1f}", width="content")
-top.metric(f"{xg}, mỗi trận", f"{season.xg_per_match:.2f}", width="content")
+top.metric("Goals per match", f"{season.goals_per_match:.2f}", width="content")
+top.metric("Shots per match", f"{season.shots_per_match:.1f}", width="content")
+top.metric(f"{xg} per match", f"{season.xg_per_match:.2f}", width="content")
 top.metric(
-    "Tỉ lệ chuyển hóa",
+    "Shot conversion",
     f"{season.conversion_rate:.1%}",
-    help="Bàn từ cú sút / cú sút.",
+    help="Goals from shots / shots.",
     width="content",
 )
 # Each box is as wide as its text and wraps to the next line, so nothing is cut off.
 bottom = st.container(horizontal=True, gap="large")
 bottom.metric(
-    "% thắng nhà – hòa – thắng khách",
+    "Home win – draw – away win, %",
     " – ".join(
         f"{100 * rate:.0f}"
         for rate in (season.home_win_rate, season.draw_rate, season.away_win_rate)
@@ -58,53 +60,53 @@ bottom.metric(
     width="content",
 )
 bottom.metric(
-    "Lợi thế sân nhà (điểm/trận)",
+    "Home advantage (pts per match)",
     f"{season.home_advantage:+.2f}",
-    help="Điểm mỗi trận trên sân nhà trừ sân khách.",
+    help="Points per match at home minus away.",
     width="content",
 )
-bottom.metric("xG mỗi cú sút", f"{season.xg_per_shot:.3f}", width="content")
-bottom.metric("Cách biệt nhất – bét", f"{season.points_spread:.0f} điểm", width="content")
+bottom.metric("xG per shot", f"{season.xg_per_shot:.3f}", width="content")
+bottom.metric("Gap, first to last", f"{season.points_spread:.0f} pts", width="content")
 
-st.subheader("Bảng xếp hạng và thứ hạng theo hiệu số xG")
+st.subheader("Table")
 show_table(
     table,
     {
-        "rank": "Hạng",
-        "team_name": "Câu lạc bộ",
-        "played": "Trận",
-        "won": "Thắng",
-        "drawn": "Hòa",
-        "lost": "Thua",
-        "goals_for": "Bàn thắng",
-        "goals_against": "Bàn thua",
-        "goal_difference": "Hiệu số",
-        "points": "Điểm",
-        "xg_difference": "Hiệu số xG",
-        "rank_xg_difference": "Hạng xG",
-        "rank_gap": "Chênh hạng",
+        "rank": "Pos",
+        "team_name": "Team",
+        "played": "Pl",
+        "won": "W",
+        "drawn": "D",
+        "lost": "L",
+        "goals_for": "GF",
+        "goals_against": "GA",
+        "goal_difference": "GD",
+        "points": "Pts",
+        "xg_difference": "xGD",
+        "rank_xg_difference": "xG rank",
+        "rank_gap": "vs xG",
     },
     decimals=1,
+    links=("team_name",),
 )
 st.caption(
-    f"Nguồn: {xg}. Hạng xG: thứ hạng theo hiệu số xG. "
-    "Chênh hạng dương: đội đứng cao hơn hạng xG. "
-    f"Bằng điểm thì {TIEBREAKS[table['tiebreak'].iloc[0]]}."
+    "xG rank: position by xGD. vs xG, positive: higher in the table than on xG. "
+    f"Teams level on points are separated by {TIEBREAKS[table['tiebreak'].iloc[0]]}."
 )
 xg_note(source, pd.DataFrame([season]))
 
 names = [
-    alt.Tooltip("team_name:N", title="Câu lạc bộ"),
-    alt.Tooltip("rank:Q", title="Hạng"),
+    alt.Tooltip("team_name:N", title="Team"),
+    alt.Tooltip("rank:Q", title="Pos"),
     alt.Tooltip("xg_for:Q", title="xG", format=".1f"),
-    alt.Tooltip("xg_against:Q", title="xG đối thủ", format=".1f"),
+    alt.Tooltip("xg_against:Q", title="xGA", format=".1f"),
 ]
-st.subheader("Tấn công và phòng ngự theo xG")
+st.subheader("xG for and against")
 points = alt.Chart(table).encode(
-    alt.X("xg_for:Q", title="xG tạo ra", scale=alt.Scale(zero=False, padding=30)),
+    alt.X("xg_for:Q", title="xG", scale=alt.Scale(zero=False, padding=30)),
     alt.Y(
         "xg_against:Q",
-        title="xG đối thủ (ít hơn ở trên)",
+        title="xGA (fewer at the top)",
         scale=alt.Scale(zero=False, reverse=True, padding=20),
     ),
     tooltip=names,
@@ -123,11 +125,11 @@ st.altair_chart(
     width="stretch",
 )
 st.caption(
-    f"Góc trên bên phải: tạo nhiều và cho đối thủ ít cơ hội. Nét đứt: trung bình giải "
+    f"Top right: many chances created, few allowed. Dashed lines: league average "
     f"({table['xg_for'].mean():.1f})."
 )
 
-st.subheader("Bàn thực tế so với xG")
+st.subheader("Goals vs xG")
 
 
 def gap_chart(column: str, title: str) -> alt.Chart:
@@ -143,7 +145,7 @@ def gap_chart(column: str, title: str) -> alt.Chart:
                 axis=alt.Axis(labelLimit=200, labelOverlap=False),
             ),
             tooltip=[
-                alt.Tooltip("team_name:N", title="Câu lạc bộ"),
+                alt.Tooltip("team_name:N", title="Team"),
                 alt.Tooltip(f"{column}:Q", title=title, format="+.1f"),
             ],
         )
@@ -153,49 +155,48 @@ def gap_chart(column: str, title: str) -> alt.Chart:
 
 left, right = st.columns(2)
 with left:
-    st.markdown("**Tấn công** (dương là tốt)")
-    st.altair_chart(gap_chart("goals_minus_xg", "Bàn ghi được − xG"), width="stretch")
+    st.markdown("**Attack** (positive is good)")
+    st.altair_chart(gap_chart("goals_minus_xg", "G − xG"), width="stretch")
 with right:
-    st.markdown("**Phòng ngự** (dương là xấu)")
-    st.altair_chart(
-        gap_chart("goals_against_minus_xga", "Bàn thủng lưới − xG đối thủ"), width="stretch"
-    )
+    st.markdown("**Defence** (positive is bad)")
+    st.altair_chart(gap_chart("goals_against_minus_xga", "GA − xGA"), width="stretch")
 show_table_columns = {
-    "team_name": "Câu lạc bộ",
-    "goals_minus_xg": "Tấn công: bàn − xG",
-    "goals_against_minus_xga": "Phòng ngự: bàn thua − xG đối thủ",
+    "team_name": "Team",
+    "goals_minus_xg": "Attack: G − xG",
+    "goals_against_minus_xga": "Defence: GA − xGA",
     "xg_for": "xG",
-    "xg_against": "xG đối thủ",
+    "xg_against": "xGA",
 }
-with st.expander("Bảng số liệu của các biểu đồ"):
-    show_table(table, show_table_columns)
+with st.expander("Chart data"):
+    show_table(table, show_table_columns, links=("team_name",))
 st.caption(
-    "Không tính phản lưới. Chênh lệch trong một mùa gồm cả dứt điểm, thủ môn và may rủi, không tự "
-    "chứng minh đội mạnh hay may mắn."
+    "Own goals excluded. Goals minus xG over one season is mostly luck.",
+    help="The gap mixes finishing, goalkeeping and luck. By itself it does not prove that a "
+    "team is good or lucky.",
 )
 
 if len(seasons) > 1:
-    st.subheader("So sánh các giải")
+    st.subheader("Compare leagues")
     rates = ["conversion_rate", "home_win_rate", "draw_rate", "away_win_rate"]
     show_table(
         seasons.assign(**{rate: 100 * seasons[rate] for rate in rates}),
         {
-            "competition_name": "Giải",
-            "season_name": "Mùa",
-            "matches": "Trận",
-            "goals": "Bàn",
-            "goals_per_match": "Bàn mỗi trận",
-            "shots_per_match": "Cú sút mỗi trận",
-            "conversion_rate": "Chuyển hóa (%)",
-            "home_win_rate": "Thắng nhà (%)",
-            "draw_rate": "Hòa (%)",
-            "away_win_rate": "Thắng khách (%)",
-            "home_advantage": "Lợi thế sân nhà (điểm/trận)",
-            "points_spread": "Cách biệt nhất – bét",
+            "competition_name": "League",
+            "season_name": "Season",
+            "matches": "Matches",
+            "goals": "Goals",
+            "goals_per_match": "Goals per match",
+            "shots_per_match": "Shots per match",
+            "conversion_rate": "Shot conversion %",
+            "home_win_rate": "Home win %",
+            "draw_rate": "Draw %",
+            "away_win_rate": "Away win %",
+            "home_advantage": "Home advantage (pts per match)",
+            "points_spread": "Gap, first to last",
         },
     )
     st.caption(
-        "Bàn gồm cả phản lưới; tỉ lệ chuyển hóa thì không. Bảng này không có xG: mô hình chưa được "
-        "kiểm trên mọi giải, nên chưa có cơ sở để so xG giữa các giải."
+        "Goals include own goals; shot conversion does not. No xG here: the model is not validated "
+        "for every league, so there is no basis for comparing their xG."
     )
 show_unavailable(seasons)

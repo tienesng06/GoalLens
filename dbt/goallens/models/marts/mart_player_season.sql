@@ -53,6 +53,7 @@ select
     t.team_name,
     n.player_id,
     p.player_name,
+    p.player_nickname,
     n.appearances,
     n.starts,
     n.seconds_played,

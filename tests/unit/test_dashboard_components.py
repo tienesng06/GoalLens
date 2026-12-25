@@ -8,7 +8,7 @@ import pytest
 from PIL import Image
 
 from components import theme
-from components.common import LOGO, build_problems, xg_label, xg_note_text
+from components.common import LOGO, build_problems, xg_label, xg_note_text, xg_source_text
 from components.pitch import GOAL, shot_map
 
 
@@ -27,11 +27,11 @@ def test_a_passing_build_has_no_problems():
 @pytest.mark.parametrize(
     ("row", "replaced", "names"),
     [
-        (("test", "unique_x", "mart_x", "fail", None), "Đã bị thay", "mart_x"),
-        (("test", "assert_sum", None, "fail", None), "các bảng đó đã bị thay", "assert_sum"),
-        (("model", "mart_x", "mart_x", "error", "boom"), "vẫn là bảng cũ", "mart_x"),
-        (("model", "mart_x", "mart_x", "skipped", None), "vẫn là bảng cũ", "mart_x"),
-        (("unit_test", "ties", "mart_x", "fail", None), "không được build", "ties"),
+        (("test", "unique_x", "mart_x", "fail", None), "Replaced by data that failed", "mart_x"),
+        (("test", "assert_sum", None, "fail", None), "those tables were replaced", "assert_sum"),
+        (("model", "mart_x", "mart_x", "error", "boom"), "still the old tables", "mart_x"),
+        (("model", "mart_x", "mart_x", "skipped", None), "still the old tables", "mart_x"),
+        (("unit_test", "ties", "mart_x", "fail", None), "were not built", "ties"),
     ],
 )
 def test_each_failure_says_what_happened_to_the_table(row, replaced, names):
@@ -42,21 +42,26 @@ def test_each_failure_says_what_happened_to_the_table(row, replaced, names):
 
 def test_a_build_without_results_claims_nothing_about_tables():
     (problem,) = build_problems(build(("invocation", "dbt build", None, "error", "exit 2")))
-    assert "không biết bảng nào" in problem and "exit 2" in problem
-    assert "đã bị thay" not in problem and "bảng cũ" not in problem
+    assert "not known which tables changed" in problem and "exit 2" in problem
+    assert "replaced" not in problem.lower() and "old table" not in problem
 
 
 def test_xg_label_names_the_source():
-    assert xg_label("statsbomb") == "xG (StatsBomb, tạm thời)"
-    assert xg_label("logreg-1") == "xG (mô hình logreg-1)"
+    assert xg_label("statsbomb") == "xG (StatsBomb, temporary)"
+    assert xg_label("logreg-1") == "xG"
+    assert xg_source_text("logreg-1") == "xG model: GoalLens · logreg-1"
+    assert xg_source_text("statsbomb") == "xG model: StatsBomb"
 
 
 def test_xg_note_tells_learned_seasons_from_the_others():
-    learned, unseen = "đã học từ khoảng 70% số trận của A", "chưa học trận nào của B, C"
-    both = xg_note_text(["A"], ["B", "C"])
+    learned, unseen = "learned from about 70% of the matches of A", "not seen any match of B, C"
+    short, both = xg_note_text(["A"], ["B", "C"])
     assert learned in both and unseen in both
-    assert learned in xg_note_text(["A"], []) and "chưa học" not in xg_note_text(["A"], [])
-    assert unseen in xg_note_text([], ["B", "C"]) and "70%" not in xg_note_text([], ["B", "C"])
+    assert "trained on (A)" in short and "not validated for B, C" in short
+    _, only_learned = xg_note_text(["A"], [])
+    assert learned in only_learned and "not seen any match" not in only_learned
+    _, only_unseen = xg_note_text([], ["B", "C"])
+    assert unseen in only_unseen and "70%" not in only_unseen
 
 
 SHOT = {
@@ -91,9 +96,9 @@ def contrast(one: str, other: str) -> float:
 
 @pytest.mark.parametrize("palette", theme.PALETTES.values(), ids=theme.PALETTES)
 def test_chart_colours_are_readable_on_their_own_background(palette):
-    for text in (palette.ink, palette.grey):
+    for text in (palette.ink, palette.grey, palette.green_text):
         assert contrast(text, palette.surface) >= 4.5
-    for mark in (palette.blue, palette.orange):
+    for mark in (palette.blue, palette.orange, palette.green):
         assert contrast(mark, palette.surface) >= 3
     # The pitch lines are there, and stay behind the shots.
     assert 1.5 <= contrast(palette.grid, palette.surface) <= 2.5

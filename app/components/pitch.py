@@ -15,16 +15,17 @@ from components.theme import colours
 
 UNIT = 5.5  # largest number of pixels per pitch unit
 LEGENDS = 185  # pixels of height for the two legends and the padding
-GOAL, NO_GOAL = "Bàn thắng", "Không thành bàn"
+GOAL, NO_GOAL = "Goal", "No goal"
 SITUATIONS = {
-    "open_play": "Bóng sống",
-    "set_piece": "Tình huống cố định",
+    "open_play": "Open play",
+    "set_piece": "Set piece",
     "penalty": "Penalty",
 }
 SITUATION_NOTE = (
-    "Tình huống cố định: pha bóng bắt đầu từ phạt góc hoặc đá phạt, kể cả khi cú sút đến sau vài "
-    "đường chuyền. Penalty là nhóm riêng. Ném biên thuộc bóng sống."
+    "Set piece: the move began with a corner or a free kick, even when the shot came a few passes "
+    "later. Penalties are a group of their own. Throw-ins count as open play."
 )
+OUTCOMES = {"Off T": "Off target", "Wayward": "Off target"}  # StatsBomb's other names are clear
 
 
 def _arc(x: float, y: float, start: float, end: float) -> list[tuple[float, float]]:
@@ -56,6 +57,7 @@ def shot_map(shots: pd.DataFrame, xg_name: str) -> alt.LayerChart:
         result=shown["is_goal"].map({True: GOAL, False: NO_GOAL}),
         situation=shown["situation"].map(SITUATIONS),
         time=shown["minute"].astype(str) + "'",
+        outcome=shown["outcome_name"].replace(OUTCOMES),
     )
     bottom = min(60, shown["x"].min() - 2) if len(shown) else 60
     # The size of the plot is known only in the browser, once the legends have taken their part. A
@@ -79,14 +81,14 @@ def shot_map(shots: pd.DataFrame, xg_name: str) -> alt.LayerChart:
             # A filled dot or a hollow ring: the result does not depend on colour alone.
             fill=alt.Fill(
                 "result:N",
-                title="Kết quả",
-                scale=alt.Scale(domain=results, range=[palette.blue, "transparent"]),
+                title="Result",
+                scale=alt.Scale(domain=results, range=[palette.green, "transparent"]),
                 legend=alt.Legend(orient="top"),
             ),
             stroke=alt.Stroke(
                 "result:N",
-                title="Kết quả",
-                scale=alt.Scale(domain=results, range=[palette.blue, palette.grey]),
+                title="Result",
+                scale=alt.Scale(domain=results, range=[palette.green, palette.grey]),
                 legend=alt.Legend(orient="top"),
             ),
             size=alt.Size(
@@ -103,13 +105,13 @@ def shot_map(shots: pd.DataFrame, xg_name: str) -> alt.LayerChart:
                 ),
             ),
             tooltip=[
-                alt.Tooltip("player_name:N", title="Cầu thủ"),
-                alt.Tooltip("team_name:N", title="Đội"),
-                alt.Tooltip("opponent_name:N", title="Đối thủ"),
-                alt.Tooltip("time:N", title="Phút"),
+                alt.Tooltip("player_name:N", title="Player"),
+                alt.Tooltip("team_name:N", title="Team"),
+                alt.Tooltip("opponent_name:N", title="Opponent"),
+                alt.Tooltip("time:N", title="Min"),
                 alt.Tooltip("xg:Q", title=xg_name, format=".2f"),
-                alt.Tooltip("outcome_name:N", title="Kết quả"),
-                alt.Tooltip("situation:N", title="Tình huống"),
+                alt.Tooltip("outcome:N", title="Result"),
+                alt.Tooltip("situation:N", title="Situation"),
             ],
         )
     )
@@ -124,34 +126,35 @@ def shot_map(shots: pd.DataFrame, xg_name: str) -> alt.LayerChart:
 def show_shot_map(shots: pd.DataFrame, source: str | None, title: str) -> None:
     st.markdown(f"**{title}**")
     if shots.empty:
-        st.info("Không có cú sút nào.")
+        st.info("No shots.")
         return
     st.altair_chart(shot_map(shots, xg_label(source)), width="stretch")
     outside = shots[~shots["has_valid_location"]]
     if len(outside):
         places = ", ".join(f"({x:g}; {y:g})" for x, y in zip(outside.x, outside.y, strict=True))
         st.caption(
-            f"{len(outside)} cú sút có tọa độ ngoài sân {places} không được vẽ; vẫn tính vào bàn "
-            "thắng và xG."
+            f"Shots located off the pitch, not drawn but counted in goals and xG: {len(outside)} "
+            f"at {places}."
         )
 
 
-def show_shot_table(shots: pd.DataFrame, source: str | None) -> None:
+def show_shot_table(shots: pd.DataFrame, source: str | None, links: tuple[str, ...] = ()) -> None:
     table = shots.assign(
         situation=shots["situation"].map(SITUATIONS),
         time=shots["minute"].astype(str) + ":" + shots["second"].astype(str).str.zfill(2),
+        outcome=shots["outcome_name"].replace(OUTCOMES),
     )
     columns = {
-        "match_date": "Ngày",
-        "time": "Phút",
-        "team_name": "Đội",
-        "player_name": "Cầu thủ",
+        "match_date": "Date",
+        "time": "Min",
+        "team_name": "Team",
+        "player_name": "Player",
         "xg": xg_label(source),
-        "outcome_name": "Kết quả",
-        "situation": "Tình huống",
-        "shot_type": "Loại cú sút",
+        "outcome": "Result",
+        "situation": "Situation",
+        "shot_type": "Shot type",
     }
     if source != "statsbomb":
         columns["statsbomb_xg"] = BENCHMARK_XG
-    show_table(table, columns | {"has_valid_location": "Tọa độ hợp lệ"})
+    show_table(table, columns, links=links)
     st.caption(SITUATION_NOTE)

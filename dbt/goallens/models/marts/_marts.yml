@@ -27,6 +27,8 @@ models:
         data_tests:
           - relationships:
               arguments: {to: ref('dim_player'), field: player_id}
+      - name: player_nickname
+        description: The usual name, from dim_player; NULL when the source gives none.
       - name: has_valid_location
         description: False shots count for goals and xG but cannot be drawn on a pitch.
       - name: situation
@@ -121,6 +123,8 @@ models:
           - not_null
           - relationships:
               arguments: {to: ref('dim_player'), field: player_id}
+      - name: player_nickname
+        description: The usual name, from dim_player; NULL when the source gives none.
       - name: seconds_played
         data_tests: [not_null]
       - name: minutes_played

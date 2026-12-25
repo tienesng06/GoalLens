@@ -189,14 +189,18 @@ def penalties(engine: Engine, scope: list[str]) -> pd.DataFrame:
     )
 
 
+# Players are shown under their usual name.
+_USUAL_NAME = "coalesce(player_nickname, player_name) AS player_name"
+
+
 # Shots. Every shot list has the same columns, which the shot map and shot table expect.
 
-_SHOTS = """
-    SELECT match_id, match_date, team_id, team_name, opponent_name, player_name, minute, second,
-        x, y, has_valid_location, shot_type, situation, is_goal, outcome_name, xg,
+_SHOTS = f"""
+    SELECT match_id, match_date, team_id, team_name, opponent_name, player_id, {_USUAL_NAME},
+        minute, second, x, y, has_valid_location, shot_type, situation, is_goal, outcome_name, xg,
         statsbomb_xg
     FROM marts.mart_match_shots
-    WHERE {} ORDER BY match_date, match_id, event_index
+    WHERE {{}} ORDER BY match_date, match_id, event_index
 """
 
 
@@ -243,7 +247,8 @@ def matches(engine: Engine, competition_id: int, season_id: int) -> pd.DataFrame
     return _read(
         engine,
         """
-        SELECT match_id, match_date, match_week, team_name AS home, opponent_name AS away,
+        SELECT match_id, match_date, match_week, team_id AS home_id, team_name AS home,
+            opponent_team_id AS away_id, opponent_name AS away,
             goals AS home_goals, goals_against AS away_goals
         FROM marts.mart_match_summary
         WHERE competition_id = :competition_id AND season_id = :season_id AND is_home
@@ -274,14 +279,14 @@ def players(engine: Engine, competition_id: int, season_id: int) -> pd.DataFrame
     """One row per player and team, with the season's figures; most minutes first."""
     return _read(
         engine,
-        """
-        SELECT player_id, player_name, team_id, team_name, appearances, starts, minutes_played,
-            shots, goals, np_goals, penalty_goals, xg, npxg, goals_minus_xg, np_goals_minus_npxg,
-            xg_per_shot, shots_p90, goals_p90, np_goals_p90, xg_p90, npxg_p90, small_sample,
-            teams_in_season
+        f"""
+        SELECT player_id, {_USUAL_NAME}, player_name AS full_name, team_id, team_name,
+            appearances, starts, minutes_played, shots, goals, np_goals, penalty_goals, xg, npxg,
+            goals_minus_xg, np_goals_minus_npxg, xg_per_shot, shots_p90, goals_p90, np_goals_p90,
+            xg_p90, npxg_p90, small_sample, teams_in_season
         FROM marts.mart_player_season
         WHERE competition_id = :competition_id AND season_id = :season_id
-        ORDER BY minutes_played DESC, player_name
+        ORDER BY minutes_played DESC, full_name
         """,
         competition_id=competition_id,
         season_id=season_id,
@@ -320,8 +325,9 @@ def club_trend(engine: Engine, competition_id: int, season_id: int, team_id: int
     return _read(
         engine,
         """
-        SELECT match_number, match_date, opponent_name, is_home, goals, goals_against,
-            cumulative_points, xg_for, xg_against, xg_difference, rolling5_xg_difference
+        SELECT match_id, match_number, match_date, opponent_team_id, opponent_name, is_home,
+            goals, goals_against, cumulative_points, xg_for, xg_against, xg_difference,
+            rolling5_xg_difference
         FROM marts.mart_club_match_trend
         WHERE competition_id = :competition_id AND season_id = :season_id AND team_id = :team_id
         ORDER BY match_number

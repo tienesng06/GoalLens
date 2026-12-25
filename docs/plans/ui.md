@@ -77,11 +77,19 @@ def choose(label, key, options, **kw):
     state, widget = st.session_state, "_" + key
     wanted = state.get(key, st.query_params.get(key))
     state[widget] = wanted if wanted in options else options[0]
-    value = st.selectbox(label, options, key=widget, filter_mode="contains",
-                         on_change=lambda: state.update({key: state[widget]}), **kw)
+    value = st.selectbox(
+        label,
+        options,
+        key=widget,
+        filter_mode="contains",
+        on_change=lambda: state.update({key: state[widget]}),
+        **kw,
+    )
     state[key] = value
     st.query_params[key] = value
     return value
+
+
 # From a table: st.session_state.update(player=...); st.switch_page(...)
 ```
 

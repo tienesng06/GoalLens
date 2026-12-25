@@ -6,18 +6,23 @@ multipage layout and serves those files without running this one until a session
 
 import streamlit as st
 
+from components.choices import run_page
 from components.common import page_frame
 
 st.set_page_config(page_title="GoalLens", page_icon="⚽", layout="wide")
 page = st.navigation(
-    [
-        st.Page("views/overview.py", title="Overview", default=True),
-        st.Page("views/match_explorer.py", title="Match Explorer"),
-        st.Page("views/player_analysis.py", title="Player Analysis"),
-        st.Page("views/club_analysis.py", title="Club Analysis"),
-        st.Page("views/league_analysis.py", title="League Analysis"),
-        st.Page("views/model_evaluation.py", title="Model Evaluation"),
-        st.Page("views/data_quality.py", title="Data Quality"),
-    ]
+    {
+        "Football": [
+            st.Page("views/overview.py", title="Home", default=True),
+            st.Page("views/league_analysis.py", title="Leagues"),
+            st.Page("views/club_analysis.py", title="Clubs"),
+            st.Page("views/player_analysis.py", title="Players"),
+            st.Page("views/match_explorer.py", title="Matches"),
+        ],
+        "About the data": [
+            st.Page("views/model_evaluation.py", title="xG model"),
+            st.Page("views/data_quality.py", title="Data quality"),
+        ],
+    }
 )
-page_frame(page.run)
+page_frame(lambda: run_page(page.run))
