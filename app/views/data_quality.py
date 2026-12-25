@@ -9,6 +9,27 @@ SEVERAL = "several models"
 
 st.title("Data quality")
 
+st.subheader("Data freshness")
+build = read(repository.latest_build)
+freshness = read(repository.freshness)
+left, right = st.columns(2)
+if freshness.empty:
+    left.metric("Last load", "None yet")
+else:
+    loaded_at = freshness["loaded_at"].item()
+    left.metric("Last load", f"{loaded_at:%Y-%m-%d %H:%M %Z}", help="The last successful one.")
+if build.empty:
+    right.metric("Last build", "None yet")
+else:
+    failed = build["status"].isin(["fail", "error"]).sum()
+    right.metric(
+        "Last build",
+        f"{build['executed_at'].max():%Y-%m-%d %H:%M %Z}",
+        f"{failed} failed" if failed else "Success",
+        delta_color="inverse" if failed else "normal",
+        delta_arrow="off",
+    )
+
 st.subheader("Recent loads")
 show_table(
     read(repository.latest_runs),
@@ -23,7 +44,6 @@ show_table(
 )
 
 st.subheader("Latest build results")
-build = read(repository.latest_build)
 if build.empty:
     st.info(f"No build yet. Run `{BUILD}`.")
 else:

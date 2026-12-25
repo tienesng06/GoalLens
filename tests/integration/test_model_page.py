@@ -19,6 +19,7 @@ from tests.integration.test_app import (
     assert_only_the_theme_changes,
     everything,
     forget,
+    html_text,
     run_page,
     use_test_database,  # noqa: F401  (fixture)
     words,
@@ -151,6 +152,8 @@ def test_every_page_names_the_model_once_the_marts_use_it(built, engine, setting
         assert f"xG model: GoalLens · {VERSION}" in words(app.main.caption), name
     app = run_page("match_explorer.py")
     assert {"xG", "xG (StatsBomb)"} <= set(app.dataframe[0].value.columns)
+    assert "GoalLens does not see the goalkeeper or the defenders" in words(app.caption)
+    assert "|xG (StatsBomb)|" in html_text(app)
     # One penalty in the fixtures, scored, given 0.75.
     assert "In Premier League 2015/2016, 1 penalty got 0.8 xG and brought 1 goal" in words(
         run_page(PAGE).markdown

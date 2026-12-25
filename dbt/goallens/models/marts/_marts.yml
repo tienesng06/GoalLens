@@ -77,6 +77,11 @@ models:
         data_tests: [not_null]
       - name: goals
         description: Official score, own goals in the team's favour included.
+      - name: own_goal_times_for
+        description: >
+          Period and minute of each own goal in the team's favour, in order; [] when there is none. The
+          source does not name who scored them.
+        data_tests: [not_null]
       - name: shot_goals
         description: Goals from the team's own shots; the ones to compare with xg.
       - name: np_goals

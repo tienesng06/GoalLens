@@ -1,50 +1,94 @@
-"""Home: what is loaded, how fresh it is and where the xG comes from."""
+"""Home: what GoalLens is, the best of one league, and what is loaded."""
 
 import streamlit as st
 
+from components.choices import pick_season
 from components.common import COVERAGE, loaded_seasons, read, show_table, xg_label, xg_note
+from components.header import show_header
 from goallens.db import repository
 
 st.title("GoalLens")
 seasons = loaded_seasons()
 source = read(repository.xg_source)
 
+matches, goals = seasons["matches_loaded"].sum(), seasons["goals"].sum()
+show_header(
+    "GoalLens shows how good every chance was, not only who scored.",
+    " · ".join([*seasons["competition_name"].unique(), *seasons["season_name"].unique()]),
+    [
+        ("Matches", f"{matches:,}", f"{seasons['events'].sum():,} events"),
+        ("Shots", f"{seasons['shots'].sum():,}", "shootouts left out"),
+        ("Goals", f"{goals:,}", f"{goals / matches:.2f} per match, own goals included"),
+    ],
+)
 st.info(
-    f"xG model in use: **{xg_label(source) if source in (None, 'statsbomb') else source}**. "
-    "xG is a model's estimate of the chance that a shot becomes a goal, not a measurement."
+    "xG is a model's estimate of the chance that a shot becomes a goal, not a measurement. "
+    f"Model in use: **{xg_label(source) if source in (None, 'statsbomb') else source}**."
     + (" GoalLens has not activated a model of its own yet." if source == "statsbomb" else "")
 )
-models = read(repository.models)
-active = models[models["is_active"]]
-if not active.empty:
-    model = active.iloc[0]
-    results = model["metrics"]["test"]["metrics"]
-    st.markdown(f"**Active model: `{model['model_version']}`**, test-set results:")
-    boxes = st.container(horizontal=True, gap="large")
-    for key, name, reading in (
-        ("log_loss", "Log loss", "Lower is better."),
-        ("brier", "Brier", "Lower is better."),
-        ("roc_auc", "ROC-AUC", "Higher is better; 0.5 is guessing."),
-    ):
-        boxes.metric(name, f"{results['model'][key]:.3f}", help=reading, width="content")
-    st.caption(
-        f"For comparison: the baseline's log loss is {results['baseline']['log_loss']:.3f} and "
-        f"StatsBomb's is {results['statsbomb']['log_loss']:.3f} (lower is better). Details are on "
-        "the xG model page."
-    )
+st.page_link(
+    "views/model_evaluation.py", label="How good is the xG model?", icon=":material/arrow_forward:"
+)
 xg_note(source, seasons)
 
-matches, goals = seasons["matches_loaded"].sum(), seasons["goals"].sum()
-columns = st.columns(5)
-columns[0].metric("Matches", f"{matches:,}")
-columns[1].metric("Events", f"{seasons['events'].sum():,}")
-columns[2].metric("Shots", f"{seasons['shots'].sum():,}")
-columns[3].metric("Goals", f"{goals:,}", help="Own goals included, shootout goals left out.")
-columns[4].metric("Goals per match", f"{goals / matches:.2f}")
+st.subheader("Best of the season")
+with st.columns(3)[0]:
+    season = pick_season(seasons)
+if season.coverage_class != "full":
+    st.warning(f"Covers only the {season.matches_loaded} loaded matches, not the whole season.")
+keys = int(season.competition_id), int(season.season_id)
+scorers_box, xgd_box, wins_box = st.columns([5, 4, 6])
+with scorers_box:
+    st.markdown("**Top scorers**")
+    if season.coverage_class == "sparse":
+        st.info("Too few matches for season figures.")
+    else:
+        # Stable: level on goals, the order of the query stays, most minutes first.
+        players = read(repository.players, *keys)
+        show_table(
+            players.sort_values("goals", ascending=False, kind="stable").head(),
+            {"player_name": "Player", "team_name": "Team", "goals": "Goals"},
+            links=("player_name", "team_name"),
+            bold=("goals",),
+        )
+        st.caption("Goals for one team. Level on goals: most minutes first.")
+with xgd_box:
+    st.markdown("**Best xGD**")
+    if season.coverage_class == "full":
+        table = read(repository.league_table, *keys)
+        show_table(
+            table.sort_values("rank_xg_difference", kind="stable").head(),
+            {"team_name": "Team", "xg_difference": "xGD", "rank": "Pos"},
+            decimals=1,
+            links=("team_name",),
+        )
+        st.caption("xGD: xG minus the opponents' xG. Pos: position in the league table.")
+    else:
+        st.info("Needs a full season, to compare every club.")
+with wins_box:
+    st.markdown("**Biggest wins**")
+    results = read(repository.matches, *keys)
+    results = results.assign(
+        margin=(results["home_goals"] - results["away_goals"]).abs(),
+        total=results["home_goals"] + results["away_goals"],
+        score=[f"{m.home} {m.home_goals}–{m.away_goals} {m.away}" for m in results.itertuples()],
+    )
+    show_table(
+        results[results["margin"] > 0]
+        .sort_values(["margin", "total"], ascending=False, kind="stable")
+        .head(),
+        {"score": "Match", "match_date": "Date"},
+        links=("score", "match_date"),
+    )
+    st.caption("Same margin: more goals first, then the earlier match.")
 
 st.subheader("Data coverage")
+coverage = seasons["coverage_class"].map(COVERAGE)
+for row in seasons[seasons["coverage_class"] == "single_club"].itertuples():
+    club = read(repository.clubs, int(row.competition_id), int(row.season_id))["team_name"]
+    coverage[row.Index] += f" ({club.iloc[0]})"
 show_table(
-    seasons.assign(coverage=seasons["coverage_class"].map(COVERAGE)),
+    seasons.assign(coverage=coverage),
     {
         "competition_name": "League",
         "season_name": "Season",
@@ -58,36 +102,17 @@ show_table(
     },
 )
 partial = seasons[seasons["coverage_class"] != "full"]
-for season in partial.itertuples():
+for row in partial.itertuples():
     # Bold, or Markdown reads "1. Bundesliga" as a numbered list.
     st.warning(
-        f"**{season.competition_name} {season.season_name}** is incomplete "
-        f"({COVERAGE[season.coverage_class].lower()}): no league analysis."
+        f"**{row.competition_name} {row.season_name}** is incomplete "
+        f"({COVERAGE[row.coverage_class].lower()}): no league analysis."
     )
 not_loaded = len(read(repository.coverage)) - len(seasons)
+build = read(repository.latest_build)
+updated = "not recorded" if build.empty else f"{build['executed_at'].max():%Y-%m-%d %H:%M %Z}"
 st.caption(
     "Full season: enough matches to analyse clubs and the league. One club only: enough for one "
     "club. A few matches: single matches and shot maps only. "
-    f"The source has {not_loaded} more seasons that are not loaded."
+    f"The source has {not_loaded} more seasons that are not loaded. Data updated: {updated}."
 )
-
-st.subheader("Data freshness")
-build = read(repository.latest_build)
-freshness = read(repository.freshness)
-left, right = st.columns(2)
-if freshness.empty:
-    left.metric("Last load", "None yet")
-else:
-    loaded_at = freshness["loaded_at"].item()
-    left.metric("Last load", f"{loaded_at:%Y-%m-%d %H:%M %Z}", help="The last successful one.")
-if build.empty:
-    right.metric("Last build", "None yet")
-else:
-    failed = build["status"].isin(["fail", "error"]).sum()
-    right.metric(
-        "Last build",
-        f"{build['executed_at'].max():%Y-%m-%d %H:%M %Z}",
-        f"{failed} failed" if failed else "Success",
-        delta_color="inverse" if failed else "normal",
-        delta_arrow="off",
-    )

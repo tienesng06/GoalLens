@@ -8,6 +8,7 @@ The frame's messages are also tested on a small page of their own.
 import json
 import re
 from dataclasses import astuple
+from html import unescape
 from pathlib import Path
 
 import pytest
@@ -92,10 +93,25 @@ def shown_names(app) -> list[list[str]]:
     return [list(d.value.columns) for d in app.dataframe]
 
 
+def bodies(app) -> list[str]:
+    """The HTML on the page: the band, and the bars that compare two teams. Not the style."""
+    return [h.proto.body for h in app.get("html") if not h.proto.body.startswith("<style>")]
+
+
+def html_text(app) -> str:
+    return "\n".join(unescape(re.sub("<[^>]+>", "|", body)) for body in bodies(app))
+
+
+def big_numbers(app) -> dict[str, str]:
+    """The large numbers in the band, by label."""
+    found = re.findall("<span>([^<]*)</span><b>([^<]*)</b><small>", "".join(bodies(app)))
+    return {unescape(label): unescape(value) for label, value in found}
+
+
 def everything(app) -> str:
     """All text on the page, labels, tooltips and table headers included."""
     parts = [words(e) for e in (app.markdown, app.caption, app.info, app.warning, app.error)]
-    parts += [c.help for c in app.caption]
+    parts += [c.help for c in app.caption] + [html_text(app)]
     parts += [m.label for m in app.metric] + [name for t in shown_names(app) for name in t]
     return "\n".join(parts)
 
@@ -218,7 +234,15 @@ def test_overview_names_the_xg_source_and_the_partial_season(built):
     app = run_page("overview.py")
     assert "xG (StatsBomb, temporary)" in words(app.info)
     assert "is incomplete" in words(app.warning)
-    assert app.metric[2].value == "6"
+    assert big_numbers(app)["Shots"] == "6"
+
+
+def test_home_shows_no_season_figures_of_a_sparse_season(built):
+    app = run_page("overview.py")
+    assert "Covers only the 2 loaded matches" in words(app.warning)
+    assert "Too few matches for season figures" in words(app.info)
+    assert "Needs a full season" in words(app.info)
+    assert list(app.dataframe[0].value) == ["Match", "Date"]
 
 
 def test_match_explorer_filters_shots(built):
@@ -231,7 +255,7 @@ def test_match_explorer_filters_shots(built):
 
     app.selectbox[3].select("Home FC").run()
     assert app.dataframe[-1].value["Player"].tolist() == ["Player 1007", "Player 2016"]
-    app.multiselect[0].select("Corner").run()
+    app.segmented_control[0].select("Set piece").run()
     assert app.dataframe[-1].value["Player"].tolist() == ["Player 1007"]
 
     app.selectbox[3].select("Away FC").run()
@@ -241,9 +265,10 @@ def test_match_explorer_filters_shots(built):
 def test_a_sparse_season_shows_player_shots_but_no_season_totals(built):
     app = run_page("player_analysis.py")
     assert "Covers only the 2 loaded matches" in words(app.warning)
-    assert not app.metric
+    assert not app.metric and not big_numbers(app)
     pick(app.selectbox[2], "2016-101", "Player 2016 — Home FC").run()
-    assert app.dataframe[-1].value["Team"].tolist() == ["Home FC"]
+    assert "Shots for Home FC" in words(app.markdown)
+    assert app.dataframe[-1].value["Opponent"].tolist() == ["Away FC"]
     pick(app.selectbox[2], "2016-102", "Player 2016 — Away FC").run()
     assert "No shots." in words(app.info)
 
@@ -299,24 +324,24 @@ def test_player_page_shows_both_teams_of_a_player(full_season):
     pick(app.selectbox[2], "2016-101", "Player 2016 — Home FC").run()
     assert not app.exception
     assert "Also played for Away FC this season" in words(app.info)
+    assert "One column per team, not added up." in words(app.info)
     per_90 = app.dataframe[0].value
-    assert sorted(zip(per_90["Team"], per_90["Shots"], strict=True)) == [
-        ("Away FC", 0),
-        ("Home FC", 1),
-    ]
+    assert per_90.loc["Shots (total)"].to_dict() == {"Home FC": 1, "Away FC": 0}
+    assert list(per_90) == ["Home FC", "Away FC"]  # the chosen team first
     assert "Small sample" in words(app.warning)
     assert "Covers only" not in words(app.warning)
 
 
 def test_club_page_follows_the_chosen_club(full_season):
     app = run_page("club_analysis.py")
-    assert app.metric[0].value == "1"  # Away FC, first by name
+    assert big_numbers(app)["Pts"] == "1"  # Away FC, first by name
     app.selectbox[1].select("101").run()
     assert not app.exception
-    assert app.metric[0].value == "4"
+    assert big_numbers(app)["Pts"] == "4"
     sides = app.dataframe[0].value
     assert sides["G − xG"].round(2).tolist() == [1.48, 0.84]
-    assert sides["How to read"].tolist() == ["positive is good", "positive is bad"]
+    assert "**Attack:** scored 1.48 more than expected" in words(app.markdown)
+    assert "**Defence:** conceded 0.84 more than expected" in words(app.markdown)
 
 
 def test_league_page_shows_the_table(full_season):
@@ -334,6 +359,22 @@ def test_league_page_shows_the_table(full_season):
         ("club_analysis.py", "G − xG over one season is mostly luck"),
         ("league_analysis.py", "Goals minus xG over one season is mostly luck"),
         ("match_explorer.py", "own goals in the team's favour, which have no xG"),
+        ("match_explorer.py", "not the score and the figures above"),
+        ("player_analysis.py", "not the totals of the season"),
+        ("league_analysis.py", "Last 5: the oldest match first, the latest on the right"),
+        ("league_analysis.py", "places higher (▲) or lower (▼) in the table than on xG"),
+        ("club_analysis.py", "Own goals excluded"),
+        ("club_analysis.py", "Goals only."),
+        ("overview.py", "Goals for one team. Level on goals: most minutes first."),
+        ("overview.py", "Same margin: more goals first, then the earlier match."),
+        ("overview.py", "xGD: xG minus the opponents' xG."),
+        ("match_explorer.py", "npxG is xG without penalties"),
+        ("match_explorer.py", "Penalties are a group of their own. Throw-ins count as open play."),
+        ("player_analysis.py", "Penalties are a group of their own. Throw-ins count as open play."),
+        ("player_analysis.py", "It does not prove finishing skill"),
+        ("club_analysis.py", "Score: Away FC first, at home (H) and away (A)."),
+        ("league_analysis.py", "Named: the 6 clubs farthest from it"),
+        ("league_analysis.py", "Top right: many chances created, few allowed"),
     ],
 )
 def test_the_limits_of_the_figures_are_on_the_page(full_season, name, limit):
@@ -416,10 +457,27 @@ def test_league_page_compares_leagues_without_xg(full_season, engine):
     compared = app.dataframe[-1].value
     assert compared["League"].tolist() == ["Premier League", "Z League"]
     assert compared["Shot conversion %"].round(1).tolist() == [66.7, 66.7]
+    assert [tab.label for tab in app.tabs] == ["Table", "xG analysis", "Compare leagues"]
     outcomes = compared[["Home win %", "Draw %", "Away win %"]]
     assert outcomes.iloc[1].tolist() == [50, 30, 20]
     assert not [name for name in compared if "xg" in name.lower()]
     assert "No xG here: the model is not validated for every league" in words(app.caption)
+    assert "Bold: the highest of each column." in words(app.caption)
+    # In bold: both home rates, which are level, but only Z League's higher away rate.
+    styles = app.dataframe[-1].proto.arrow_data.styler.styles
+    rules = re.findall(r"([^{}]+){([^{}]+)}", styles)
+    bold = {
+        cell
+        for cells, style in rules
+        if "bold" in style or "700" in style
+        for cell in re.findall(r"row(\d+)_col(\d+)", cells)
+    }
+    home, away = (str(list(compared).index(name)) for name in ("Home win %", "Away win %"))
+    assert {c for c in bold if c[1] in (home, away)} == {
+        ("0", home),
+        ("1", home),
+        ("1", away),
+    }
 
 
 def test_overview_without_a_successful_load_or_a_recorded_build(built, engine):
@@ -432,7 +490,7 @@ def test_overview_without_a_successful_load_or_a_recorded_build(built, engine):
         )
         conn.execute(text("UPDATE meta.pipeline_runs SET status = 'failed'"))
     try:
-        app = run_page("overview.py")
+        app, home = run_page("data_quality.py"), run_page("overview.py")
     finally:
         with engine.begin() as conn:
             conn.execute(text("DROP TABLE meta.dq_results"))
@@ -446,6 +504,7 @@ def test_overview_without_a_successful_load_or_a_recorded_build(built, engine):
             conn.execute(text("DROP TABLE meta.runs_away"))
     values = {m.label: m.value for m in app.metric}
     assert values["Last load"] == values["Last build"] == "None yet"
+    assert "Data updated: not recorded" in words(home.caption)
 
 
 # Pickers, links and names (UI-A)

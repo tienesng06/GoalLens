@@ -196,9 +196,9 @@ _USUAL_NAME = "coalesce(player_nickname, player_name) AS player_name"
 # Shots. Every shot list has the same columns, which the shot map and shot table expect.
 
 _SHOTS = f"""
-    SELECT match_id, match_date, team_id, team_name, opponent_name, player_id, {_USUAL_NAME},
-        minute, second, x, y, has_valid_location, shot_type, situation, is_goal, outcome_name, xg,
-        statsbomb_xg
+    SELECT match_id, match_date, team_id, team_name, opponent_team_id, opponent_name, player_id,
+        {_USUAL_NAME}, period, minute, second, x, y, has_valid_location, shot_type, situation,
+        is_goal, outcome_name, xg, statsbomb_xg
     FROM marts.mart_match_shots
     WHERE {{}} ORDER BY match_date, match_id, event_index
 """
@@ -264,8 +264,8 @@ def match_summary(engine: Engine, match_id: int) -> pd.DataFrame:
     return _read(
         engine,
         """
-        SELECT team_id, team_name, is_home, goals, own_goals_for, shots, shot_goals, xg, npxg,
-            statsbomb_xg
+        SELECT team_id, team_name, is_home, goals, own_goals_for, own_goal_times_for, shots,
+            shot_goals, xg, npxg, statsbomb_xg
         FROM marts.mart_match_summary WHERE match_id = :match_id ORDER BY is_home DESC
         """,
         match_id=match_id,
@@ -326,7 +326,7 @@ def club_trend(engine: Engine, competition_id: int, season_id: int, team_id: int
         engine,
         """
         SELECT match_id, match_number, match_date, opponent_team_id, opponent_name, is_home,
-            goals, goals_against, cumulative_points, xg_for, xg_against, xg_difference,
+            goals, goals_against, points, cumulative_points, xg_for, xg_against, xg_difference,
             rolling5_xg_difference
         FROM marts.mart_club_match_trend
         WHERE competition_id = :competition_id AND season_id = :season_id AND team_id = :team_id
@@ -346,12 +346,26 @@ def league_seasons(engine: Engine) -> pd.DataFrame:
 
 
 def league_table(engine: Engine, competition_id: int, season_id: int) -> pd.DataFrame:
+    """The table in order. last_5: the latest results, the oldest first."""
     return _read(
         engine,
         """
-        SELECT l.*, c.goals_minus_xg, c.goals_against_minus_xga
+        SELECT l.*, c.goals_minus_xg, c.goals_against_minus_xga, f.last_5
         FROM marts.mart_league_table AS l
         INNER JOIN marts.mart_club_season AS c USING (competition_id, season_id, team_id)
+        INNER JOIN (
+            SELECT competition_id, season_id, team_id, string_agg(
+                CASE points WHEN 3 THEN 'W' WHEN 1 THEN 'D' ELSE 'L' END, ' ' ORDER BY match_number
+            ) AS last_5
+            FROM (
+                SELECT *, max(match_number) OVER (
+                    PARTITION BY competition_id, season_id, team_id
+                ) AS played
+                FROM marts.mart_club_match_trend
+            ) AS results
+            WHERE match_number > played - 5
+            GROUP BY competition_id, season_id, team_id
+        ) AS f USING (competition_id, season_id, team_id)
         WHERE competition_id = :competition_id AND season_id = :season_id
         ORDER BY l.rank, l.team_name
         """,

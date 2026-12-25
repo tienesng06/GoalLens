@@ -28,7 +28,13 @@ shots as (
 ),
 
 own_goals as (
-    select match_id, benefiting_team_id as team_id, count(*) as own_goals
+    select
+        match_id,
+        benefiting_team_id as team_id,
+        count(*) as own_goals,
+        jsonb_agg(
+            jsonb_build_object('period', period, 'minute', minute) order by event_index
+        ) as times
     from {{ ref('fact_own_goals') }}
     group by match_id, benefiting_team_id
 )
@@ -52,7 +58,8 @@ select
     case when s.goals > s.goals_against then 3 when s.goals = s.goals_against then 1 else 0 end
         as points,
     coalesce(og.own_goals, 0) as own_goals_for,
-    coalesce(oga.own_goals, 0) as own_goals_against
+    coalesce(oga.own_goals, 0) as own_goals_against,
+    coalesce(og.times, '[]') as own_goal_times_for
     {%- for measure in measures %},
     coalesce(f.{{ measure }}, 0) as {{ measure }},
     coalesce(a.{{ measure }}, 0) as {{ measure }}_against

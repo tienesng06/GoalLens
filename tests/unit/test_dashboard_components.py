@@ -69,6 +69,7 @@ SHOT = {
     "player_name": "P",
     "team_name": "T",
     "opponent_name": "O",
+    "period": 1,
     "minute": 5,
     "outcome_name": "Goal",
     "situation": "set_piece",
@@ -97,7 +98,8 @@ def contrast(one: str, other: str) -> float:
 
 @pytest.mark.parametrize("palette", theme.PALETTES.values(), ids=theme.PALETTES)
 def test_chart_colours_are_readable_on_their_own_background(palette):
-    for text in (palette.ink, palette.grey, palette.green_text):
+    signs = (palette.blue_text, palette.orange_text, palette.win, palette.draw, palette.loss)
+    for text in (palette.ink, palette.grey, palette.green_text, *signs):
         assert contrast(text, palette.surface) >= 4.5
     for mark in (palette.blue, palette.orange, palette.green):
         assert contrast(mark, palette.surface) >= 3

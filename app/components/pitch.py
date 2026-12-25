@@ -28,6 +28,26 @@ SITUATION_NOTE = (
 OUTCOMES = {"Off T": "Off target", "Wayward": "Off target"}  # StatsBomb's other names are clear
 
 
+# The match minute at which each period ends; what comes after it is added time.
+PERIOD_ENDS = {1: 45, 2: 90, 3: 105, 4: 120}
+
+
+def minute_text(period: int, minute: int) -> str:
+    """The minute as football writes it. StatsBomb counts from 0: its 65 is the 66th minute."""
+    end = PERIOD_ENDS[period]
+    return f"{minute + 1}'" if minute < end else f"{end}+{minute + 1 - end}'"
+
+
+def labelled(shots: pd.DataFrame) -> pd.DataFrame:
+    """The shots with the minute, outcome and situation that maps, tables and tooltips show."""
+    times = [minute_text(*when) for when in zip(shots["period"], shots["minute"], strict=True)]
+    return shots.assign(
+        time=times,
+        outcome=shots["outcome_name"].replace(OUTCOMES),
+        situation=shots["situation"].map(SITUATIONS),
+    )
+
+
 def _arc(x: float, y: float, start: float, end: float) -> list[tuple[float, float]]:
     """Points of a circle of radius 10 around (x, y); 0 degrees is towards the goal."""
     steps = [math.radians(start + (end - start) * i / 40) for i in range(41)]
@@ -52,13 +72,8 @@ def _pitch_lines() -> pd.DataFrame:
 def shot_map(shots: pd.DataFrame, xg_name: str) -> alt.LayerChart:
     """Draw the shots with a valid location; the view grows for a shot from the own half."""
     palette = colours()
-    shown = shots[shots["has_valid_location"]].sort_values("is_goal")
-    shown = shown.assign(
-        result=shown["is_goal"].map({True: GOAL, False: NO_GOAL}),
-        situation=shown["situation"].map(SITUATIONS),
-        time=shown["minute"].astype(str) + "'",
-        outcome=shown["outcome_name"].replace(OUTCOMES),
-    )
+    shown = labelled(shots[shots["has_valid_location"]].sort_values("is_goal"))
+    shown = shown.assign(result=shown["is_goal"].map({True: GOAL, False: NO_GOAL}))
     bottom = min(60, shown["x"].min() - 2) if len(shown) else 60
     # The size of the plot is known only in the browser, once the legends have taken their part. A
     # narrow column shows more of the pitch below the shots, a wide one leaves room on the right.
@@ -138,23 +153,36 @@ def show_shot_map(shots: pd.DataFrame, source: str | None, title: str) -> None:
         )
 
 
-def show_shot_table(shots: pd.DataFrame, source: str | None, links: tuple[str, ...] = ()) -> None:
-    table = shots.assign(
-        situation=shots["situation"].map(SITUATIONS),
-        time=shots["minute"].astype(str) + ":" + shots["second"].astype(str).str.zfill(2),
-        outcome=shots["outcome_name"].replace(OUTCOMES),
+def pick_situations(shots: pd.DataFrame, totals: str) -> pd.DataFrame:
+    """The shots of the chosen situations. `totals` names what the choice does not change."""
+    chosen = st.segmented_control(
+        "Situation (none chosen: all shots)", SITUATIONS.values(), selection_mode="multi"
     )
-    columns = {
-        "match_date": "Date",
-        "time": "Min",
-        "team_name": "Team",
-        "player_name": "Player",
-        "xg": xg_label(source),
-        "outcome": "Result",
-        "situation": "Situation",
-        "shot_type": "Shot type",
-    }
-    if source != "statsbomb":
-        columns["statsbomb_xg"] = BENCHMARK_XG
-    show_table(table, columns, links=links)
-    st.caption(SITUATION_NOTE)
+    st.caption(
+        f"Filters change the shot map and the list of shots only, not {totals}. {SITUATION_NOTE}"
+    )
+    return shots[shots["situation"].map(SITUATIONS).isin(chosen)] if chosen else shots
+
+
+def xg_columns(source: str | None) -> dict[str, str]:
+    """The xG in use, and StatsBomb's next to it when that is another one."""
+    own = {"xg": xg_label(source)}
+    return own if source == "statsbomb" else own | {"statsbomb_xg": BENCHMARK_XG}
+
+
+def show_shots(
+    shots: pd.DataFrame, source: str | None, about: dict[str, str], links: tuple[str, ...]
+) -> None:
+    """A table of shots. `about` are its first columns: whose shots they are, or against whom."""
+    columns = about | {"time": "Min"} | xg_columns(source)
+    columns |= {"outcome": "Result", "situation": "Situation", "shot_type": "Shot type"}
+    show_table(labelled(shots), columns, links=links)
+
+
+def show_biggest_chances(
+    shots: pd.DataFrame, count: int, about: dict[str, str], xg: dict[str, str]
+) -> None:
+    """The shots with the highest xG, scored or not, whatever the filters."""
+    st.subheader("Biggest chances")
+    columns = about | {"time": "Min", "outcome": "Result"} | xg
+    show_table(labelled(shots.nlargest(count, "xg")), columns, links=tuple(about))

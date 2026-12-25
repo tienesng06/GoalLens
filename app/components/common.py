@@ -1,6 +1,7 @@
 """What every page shares: database reads, the frame with its messages, labels and tables."""
 
 from collections.abc import Callable
+from functools import partial
 from pathlib import Path
 
 import pandas as pd
@@ -256,7 +257,34 @@ LINKS = {
         lambda row: {"club": str(row.team_id), "player": player_key(row)},
     ),
     "match_date": ("match_explorer", lambda row: {"match": str(row.match_id)}),
+    "score": ("match_explorer", lambda row: {"match": str(row.match_id)}),
 }
+
+
+# Columns whose sign matters, in the colours of (above zero, below zero). More goals than xG is not
+# called good, nor fewer bad: one season of it is mostly luck.
+SIGNED = dict.fromkeys(
+    ("goal_difference", "xg_difference", "rolling5_xg_difference"), ("win", "loss")
+) | dict.fromkeys(
+    ("goals_minus_xg", "goals_against_minus_xga", "gap", "rank_gap"), ("blue_text", "orange_text")
+)
+RESULTS = {"W": "win", "D": "draw", "L": "loss"}
+MISSING = "–"
+
+
+def _arrow(gap: float) -> str:
+    return f"{'▲' if gap > 0 else '▼'}{abs(gap):.0f}" if gap else "0"
+
+
+def _style(column: str, value: object) -> str:
+    """The colour of a cell with a sign or a result."""
+    if column == "result":
+        name = RESULTS[value]
+    elif pd.isna(value) or value == 0:
+        return ""
+    else:
+        name = SIGNED[column][value < 0]
+    return f"color: {getattr(colours(), name)}"
 
 
 def open_link(column: str, row: pd.Series) -> None:
@@ -273,20 +301,51 @@ def open_link(column: str, row: pd.Series) -> None:
 
 
 def show_table(
-    data: pd.DataFrame, columns: dict[str, str], decimals: int = 2, links: tuple[str, ...] = ()
+    data: pd.DataFrame,
+    columns: dict[str, str],
+    decimals: int = 2,
+    links: tuple[str, ...] = (),
+    bold: tuple[str, ...] = (),
+    highest: tuple[str, ...] = (),
 ) -> None:
     """Show the given columns under their display names; numbers are rounded only here. A click on a
-    cell of a column in `links` opens the page of what it names."""
+    cell of a column in `links` opens the page of what it names. The `bold` columns are in bold, and
+    so is the highest value of each `highest` column."""
     table = data[list(columns)].rename(columns=columns)
     formats = {}
-    for name in table.select_dtypes("float"):
-        # Counts arrive as floats when SQL sums them or some are missing.
-        whole = (table[name].dropna() % 1 == 0).all()
-        formats[name] = st.column_config.NumberColumn(format="%d" if whole else f"%.{decimals}f")
-    height = "content" if len(table) <= 20 else "auto"
-    options = {"hide_index": True, "width": "stretch", "height": height, "column_config": formats}
+    for column, name in columns.items():
+        values = table[name]
+        if column == "rank_gap":
+            formats[name] = _arrow
+        elif pd.api.types.is_float_dtype(values) or column in SIGNED:
+            # Counts arrive as floats when SQL sums them or some are missing.
+            whole = (values.dropna() % 1 == 0).all()
+            formats[name] = f"{{:{'+' * (column in SIGNED)}.{0 if whole else decimals}f}}"
+        elif isinstance(values.dtype, pd.DatetimeTZDtype):
+            formats[name] = "{:%Y-%m-%d %H:%M:%S}"
+    style = table.style.format(formats, na_rep=MISSING)
+    for column in columns.keys() & {*SIGNED, "result"}:
+        style = style.map(partial(_style, column), subset=[columns[column]])
+    strong = "font-weight: 700"
+    style = style.map(lambda _: strong, subset=[columns[column] for column in bold])
+    style = style.highlight_max(subset=[columns[column] for column in highest], props=strong)
+    options = {
+        "hide_index": True,
+        "width": "stretch",
+        "height": "content" if len(table) <= 20 else "auto",
+        "placeholder": MISSING,
+        # Streamlit fits a column to its first rows only, which cuts a longer name further down.
+        # In Chrome a letter takes 7.5 pixels at most in all but the shortest names.
+        "column_config": {
+            columns[column]: st.column_config.Column(
+                width=round(7.5 * table[columns[column]].str.len().max() + 24)
+            )
+            for column in ("team_name", "opponent_name", "player_name")
+            if column in columns and len(table)
+        },
+    }
     if not links:
-        st.dataframe(table, **options)
+        st.dataframe(style, **options)
         return
 
     # The choice is part of the key, so that another club's table starts with no cell selected.
@@ -300,7 +359,7 @@ def show_table(
 
     green = f"color: {colours().green_text}"
     st.dataframe(
-        table.style.map(lambda _: green, subset=list(fields)),
+        style.map(lambda _: green, subset=list(fields)),
         key=key,
         on_select=clicked,
         selection_mode="single-cell",

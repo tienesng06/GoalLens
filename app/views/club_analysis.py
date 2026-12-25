@@ -13,18 +13,18 @@ from components.common import (
     xg_label,
     xg_note,
 )
+from components.header import show_header, title_row, versus_expected
 from components.pitch import SITUATION_NOTE, show_shot_map
 from components.theme import colours
 from goallens.db import repository
 
-st.title("Clubs")
+league_box, club_box, _ = title_row("Clubs", 3)
 seasons = read(repository.club_seasons)
 if seasons.empty:
     st.info("No season has enough matches for club analysis yet.")
     show_unavailable(seasons)
     st.stop()
 
-league_box, club_box, _ = st.columns(3)
 with league_box:
     season = pick_season(seasons)
 keys = int(season.competition_id), int(season.season_id)
@@ -33,13 +33,20 @@ with club_box:
     team_id = pick_club(clubs)
 club = clubs.set_index("team_id").loc[team_id]
 source = read(repository.xg_source)
+table = read(repository.league_table, *keys).set_index("team_id")
+# A season with one club has no table, so its club has no position.
+position = f"Position {table['rank'][team_id]} of {len(table)}" if len(table) else "No league table"
+show_header(
+    club.team_name,
+    f"{season.competition_name} {season.season_name} · {position} · {club.matches} matches",
+    [
+        ("Pts", str(club.points), ""),
+        ("W – D – L", f"{club.wins} – {club.draws} – {club.losses}", ""),
+        ("GF – GA", f"{club.goals_for:.0f} – {club.goals_against:.0f}", "own goals included"),
+        ("xGD", f"{club.xg_difference:+.1f}", "xG minus the opponents' xG"),
+    ],
+)
 show_missing_matches(*keys)
-
-top = st.columns(4)
-top[0].metric("Pts", club.points)
-top[1].metric("W – D – L", f"{club.wins} – {club.draws} – {club.losses}")
-top[2].metric("GF – GA", f"{club.goals_for:.0f} – {club.goals_against:.0f}")
-top[3].metric("xGD", f"{club.xg_difference:+.1f}")
 
 st.subheader("Attack & defence")
 sides = pd.DataFrame(
@@ -52,7 +59,6 @@ sides = pd.DataFrame(
         "npxg": [club.npxg_for, club.npxg_against],
         "gap": [club.goals_minus_xg, club.goals_against_minus_xga],
         "xg_per_shot": [club.xg_per_shot_for, club.xg_per_shot_against],
-        "meaning": ["positive is good", "positive is bad"],
     }
 )
 show_table(
@@ -65,14 +71,16 @@ show_table(
         "xg": xg_label(source),
         "npxg": "npxG",
         "gap": "G − xG",
-        "meaning": "How to read",
         "xg_per_shot": "xG per shot",
     },
 )
+st.markdown(
+    f"**Attack:** {versus_expected('scored', club.goals_minus_xg)}  \n"
+    f"**Defence:** {versus_expected('conceded', club.goals_against_minus_xga)}"
+)
 st.caption(
     "G − xG over one season is mostly luck. Own goals excluded.",
-    help="Own goals have no xG. Attack, positive: scored more than the chances were worth. "
-    "Defence, positive: conceded more than the opponents' chances were worth. Over one season the "
+    help="Own goals have no xG. Expected: what the chances were worth, by xG. Over one season the "
     "gap mixes finishing, goalkeeping and luck, and proves nothing by itself.",
 )
 xg_note(source, pd.DataFrame([season]))
@@ -99,23 +107,30 @@ else:
     line = base.mark_line(color=palette.blue, strokeWidth=2)
     line += base.mark_circle(color=palette.blue, size=64)
     st.altair_chart((zero + line).properties(height=280), width="stretch")
-with st.expander("Results"):
-    show_table(
-        trend,
-        {
-            "match_number": "Match no.",
-            "match_date": "Date",
-            "opponent_name": "Opponent",
-            "is_home": "Home",
-            "goals": "GF",
-            "goals_against": "GA",
-            "cumulative_points": "Cumulative pts",
-            "xg_for": "xG",
-            "xg_against": "xGA",
-            "rolling5_xg_difference": "xGD, 5-match average",
-        },
-        links=("match_date", "opponent_name"),
-    )
+
+st.subheader("Results")
+show_table(
+    trend.assign(
+        venue=trend["is_home"].map({True: "H", False: "A"}),
+        score=[f"{m.goals}–{m.goals_against}" for m in trend.itertuples()],
+        result=trend["points"].map({3: "W", 1: "D", 0: "L"}),
+    ),
+    {
+        "match_number": "Match no.",
+        "match_date": "Date",
+        "venue": "H/A",
+        "opponent_name": "Opponent",
+        "result": "Result",
+        "score": "Score",
+        "xg_for": "xG",
+        "xg_against": "xGA",
+        "rolling5_xg_difference": "xGD, 5-match average",
+        "cumulative_points": "Cumulative pts",
+    },
+    links=("match_date", "opponent_name", "score"),
+    bold=("result",),
+)
+st.caption(f"Score: {club.team_name} first, at home (H) and away (A).")
 
 left, right = st.columns(2)
 with left:
@@ -158,6 +173,9 @@ with right:
 
 st.subheader("Season shot map")
 shots = read(repository.club_shots, *keys, team_id)
+if not st.toggle("Show shots without a goal"):
+    shots = shots[shots["is_goal"]]
+    st.caption("Goals only.")
 left, right = st.columns(2)
 with left:
     show_shot_map(shots[shots["team_id"] == team_id], source, f"Shots for {club.team_name}")
@@ -168,7 +186,7 @@ st.subheader("Most shots")
 players = read(repository.players, *keys)
 shooters = players[players["team_id"] == team_id].nlargest(10, "shots")
 show_table(
-    shooters,
+    shooters.assign(note=shooters["small_sample"].map({True: "Small sample", False: None})),
     {
         "player_name": "Player",
         "minutes_played": "Minutes",
@@ -177,7 +195,7 @@ show_table(
         "xg": "xG",
         "npxg": "npxG",
         "goals_minus_xg": "G − xG",
-        "small_sample": "Small sample",
+        "note": "Note",
     },
     links=("player_name",),
 )

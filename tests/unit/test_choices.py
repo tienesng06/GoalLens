@@ -64,6 +64,7 @@ ROW = pd.Series(
         ("team_name", "club_analysis", {"club": "1"}),
         ("player_name", "player_analysis", {"club": "1", "player": "7-1"}),
         ("match_date", "match_explorer", {"club": "22", "match": "99"}),
+        ("score", "match_explorer", {"club": "22", "match": "99"}),
     ],
 )
 def test_a_click_opens_the_page_of_what_the_cell_names(clicked, column, page, choice):
