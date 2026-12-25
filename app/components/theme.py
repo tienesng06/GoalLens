@@ -1,4 +1,5 @@
-"""Light and dark: the chart colours of each theme, and keeping them in step with the browser."""
+"""Light and dark: the chart colours of each theme. And what only the browser knows: the theme on
+screen, and whether the screen is a phone."""
 
 from dataclasses import dataclass
 from pathlib import Path
@@ -64,9 +65,13 @@ BAND = ("#0f2038", "#1b4a45")
 BAND_TEXT, BAND_NOTE = "#ffffff", "#cfdce8"
 BAND_BOX = 0.12
 
-# Streamlit does not rerun the script when the theme changes, and st.context.theme may be wrong on
-# the first run. This compares the page's real background with the theme Python used, and asks for
-# one rerun per mismatch. If Python is still wrong after it, it stops: a loop would be worse.
+# Up to this width a page has one column, in Streamlit's layout and in page_style.
+PHONE_QUERY = "(max-width: 640px)"
+
+# Streamlit does not rerun the script when the theme changes, st.context.theme may be wrong on the
+# first run, and Python is never told the width of the screen. This compares the page's real
+# background and width with what Python used, and asks for one rerun per mismatch. If Python is
+# still wrong after it, it stops: a loop would be worse.
 _FOLLOW_JS = """
 // Outside the function: Streamlit calls it again after a rerun, without cleaning up the last call.
 let asked = null;
@@ -77,11 +82,13 @@ export default function ({ data, setTriggerValue }) {
     const rgb = app && getComputedStyle(app).backgroundColor.match(/\\d+/g);
     if (!rgb) return;
     const shown = rgb.slice(0, 3).reduce((sum, c) => sum + Number(c), 0) < 384 ? 'dark' : 'light';
-    if (shown === data.used) {
+    const phone = matchMedia(data.query).matches;
+    const seen = shown + phone;
+    if (shown === data.used && phone === data.phone) {
       asked = null;
-    } else if (shown !== asked) {
-      asked = shown;
-      setTriggerValue('changed', true);
+    } else if (seen !== asked) {
+      asked = seen;
+      setTriggerValue('changed', { phone });
     }
   };
   clearInterval(timer);  // an old timer would compare with the old theme and ask forever
@@ -97,6 +104,11 @@ def current_theme() -> str:
     return st.context.theme.type or "light"
 
 
+def is_phone() -> bool:
+    """Whether the screen is as narrow as a phone's, False until the browser has told."""
+    return st.session_state.get("_phone", False)
+
+
 def colours() -> Palette:
     return PALETTES[current_theme()]
 
@@ -108,7 +120,9 @@ def logo_path(theme: str) -> Path:
 
 def page_style() -> str:
     """What the theme options do not cover: captions at full strength, less space at the top, chosen
-    buttons that can be read, and the HTML of components/header.py."""
+    buttons that can be read, and the HTML of components/header.py. On a phone also: metrics side by
+    side in a container whose key begins with "numbers", and no buttons over tables and charts,
+    where they hide the heading above."""
     palette = colours()
     return f"""<style>
 [data-testid='stCaptionContainer'] {{color: {palette.grey}; opacity: 1}}
@@ -138,7 +152,14 @@ button[data-variant='segmented_control'][data-selected='true']
 .versus b:nth-child(5n) {{text-align: right}}
 .versus i {{height: 0.7rem; border-radius: 6px}}
 .versus i:nth-child(5n + 2) {{justify-self: end}}
-@media (max-width: 640px) {{
+@media {PHONE_QUERY} {{
+  [data-testid='stElementToolbar'] {{display: none}}
+  .stHorizontalBlock[class*='st-key-numbers'], [class*='st-key-numbers'] .stHorizontalBlock
+  {{display: grid; grid-template-columns: repeat(auto-fit, minmax(6rem, 1fr)); gap: 0.75rem}}
+  [class*='st-key-numbers'] .stColumn {{min-width: 0; width: auto}}
+  [class*='st-key-numbers'] [data-testid='stMetricValue'] {{font-size: 1.25rem}}
+  [class*='st-key-numbers'] .stMarkdownEllipsis, [class*='st-key-numbers'] .stMarkdownEllipsis p
+  {{white-space: normal}}
   .band .numbers {{grid-auto-flow: row; grid-template-columns: repeat(auto-fit, minmax(6rem, 1fr))}}
   .band .numbers:has(> :nth-child(4)) {{grid-template-columns: 1fr 1fr}}
   .band .numbers div {{padding: 0.5rem}}
@@ -150,7 +171,12 @@ button[data-variant='segmented_control'][data-selected='true']
 </style>"""
 
 
-def follow_theme() -> None:
-    """Rerun the page when its theme is not the one the script used."""
-    watch = st.components.v2.component("follow_theme", js=_FOLLOW_JS)
-    watch(key="follow_theme", data={"used": current_theme()}, on_changed_change=lambda: None)
+def _remember_screen() -> None:
+    st.session_state["_phone"] = st.session_state["follow_browser"].changed["phone"]
+
+
+def follow_browser() -> None:
+    """Rerun the page when its theme or its width is not what the script used."""
+    watch = st.components.v2.component("follow_browser", js=_FOLLOW_JS)
+    used = {"used": current_theme(), "phone": is_phone(), "query": PHONE_QUERY}
+    watch(key="follow_browser", data=used, on_changed_change=_remember_screen)

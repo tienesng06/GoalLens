@@ -3,7 +3,7 @@
 Current state of the project for a new session. Rules for this file are in
 [CLAUDE.md](../CLAUDE.md#handoff-file).
 
-**Last updated:** 2026-12-25, release `v1.0` published, UI-A approved, UI-B corrected after its review
+**Last updated:** 2026-12-25, release `v1.0` published, UI-A and UI-B approved, UI-C waits for its review
 
 ## Milestones
 
@@ -20,17 +20,18 @@ Current state of the project for a new session. Rules for this file are in
 ## In progress
 
 UI changes, following the approved plan [plans/ui.md](plans/ui.md) (source:
-[feedback_UI.md](feedback_UI.md); the plan wins where they differ). Three parts, each stops for a review:
+[feedback_UI.md](feedback_UI.md); the plan wins where they differ). Three parts, each stops for a review.
+Explanation: [07_dashboard_ui.md](modules/07_dashboard_ui.md).
 
 | Part | State |
 |---|---|
 | UI-A Foundation: English, menu, pickers, links, names, colours | Done, reviewed at `a850d94`. `make lint test`: 297 tests. All 4,267 views (every league, club, player and match) show the same numbers as `f6dbcef`; the old columns of all nine marts have the same checksums |
-| UI-B The five football pages | Done; reviewed at `4ccb4af` (numbers right, small corrections asked), and the corrections wait for their review. `make lint test`: 376 tests. At 1440 pixels every table of the five pages shows all its columns for all five leagues. All 4,267 views compared with `a850d94`: no number changed, only minutes are written as in football (`66'`, `90+5'`). `mart_match_summary` has one new column, `own_goal_times_for`; the old columns of all nine marts have the same checksums. `assert_scorers_match_score`: scorers and own goals add up to the score in all 1,551 matches |
-| UI-C Technical pages, phone, documents | Not started |
+| UI-B The five football pages | Done, reviewed at `b74d0b1`. `make lint test`: 376 tests. At 1440 pixels every table of the five pages shows all its columns for all five leagues. No number changed, only minutes are written as in football (`66'`, `90+5'`). `mart_match_summary` has one new column, `own_goal_times_for`. `assert_scorers_match_score`: scorers and own goals add up to the score in all 1,551 matches |
+| UI-C Technical pages, phone, documents | Done, waits for its review. `make lint test`: 421 tests. The conclusions of xG model come from the registry, the status line of Data quality from `meta.dq_results`. At 390 pixels: points in sight on Leagues, no sideways scroll on Home, three numbers in a row, the same part of the pitch at every width; at 1440 no column is cut. All 4,267 views show the same numbers as `b74d0b1`, and the marts have the same checksums. 57 injected bugs each turned a test red. The README was followed in a fresh clone up to `make pipeline`, without training |
 
 ## Next
 
-1. The review of the UI-B corrections, then UI-C.
+1. The review of UI-C.
 2. Clean the git history following [plans/public.md](plans/public.md), once, just before going public.
    Then the owner makes the repository public. Never force-push the current repository.
 
@@ -47,7 +48,6 @@ because it counts distinct wrong values. Both are in `core.flagged_events`.
 
 ## Known limits and open questions
 
-- Until UI-C, SPEC §12, the README, the module documents and `docs/img` describe the dashboard before UI-A.
 - AppTest cannot click a table cell or press Back: after changing `app/components/choices.py`, `show_table`
   or the Streamlit version, try both in a browser, and open a link in a new window.
 - After opening a page from the menu, Back needs two presses: Streamlit first adds the bare address.
@@ -61,9 +61,8 @@ because it counts distinct wrong values. Both are in `core.flagged_events`.
 - Artifacts are not in git. On a new machine `make train` gives the same version; with an empty
   registry it must also be evaluated before it can be activated. Repeating the evaluation of that same
   version chooses nothing, so it does not spend the test set.
-- Reproducing the model on another CPU: the reviewer trained it from scratch on Linux x86 and reports the
-  same version, test log loss 0.28068 and a Premier League xG total of 949.82. That compares results,
-  not the artifact byte by byte.
+- On Linux x86 the reviewer trained the model from scratch and reports the same version, test log loss 0.28068 and a
+  Premier League xG total of 949.82. That compares results, not the artifact byte by byte.
 - The model has never been measured on La Liga, Serie A, Ligue 1 or the Bundesliga, so that they can
   still serve as test matches. Goals − xG there may be the model's error; decide nothing from it (M5
   doc, section 4).
@@ -72,24 +71,25 @@ because it counts distinct wrong values. Both are in `core.flagged_events`.
 - The `goals` total printed by `goallens load` includes shootout goals. PL 2015/16 has none.
 - `dbt build` replaces a core table before its tests run; a failing test skips downstream models
   but does not restore the old table (M2 doc, section 3).
-- Running `make test` and `make transform` at the same time in one checkout shares
-  `dbt/goallens/target/`; the reviewer uses its own clone.
-- `assert_full_teams_play_eleven_times_duration` covers 599 of 760 team-matches. The 161 with a
-  dismissal or a Player Off rely on the other minutes tests and the hand calculations.
-- `follow_theme` is JavaScript, and no automatic test runs it. CI checks that every page mounts it,
+- `make test` and `make transform` at the same time in one checkout share `dbt/goallens/target/`.
+- `assert_full_teams_play_eleven_times_duration` covers 599 of 760 team-matches; the 161 with a dismissal or a Player
+  Off rely on the other minutes tests.
+- `follow_browser` is JavaScript, and no automatic test runs it. CI checks that every page mounts it,
   that both themes give the same numbers, and that charts use only their theme's colours. After changing
-  it or upgrading Streamlit, switch the theme in a browser and check that the charts follow and that the
-  page does not keep rerunning.
-- Streamlit remembers a theme chosen in the menu per page address, so opening another page by its address
-  follows the system again.
-- The dashboard warns that a transform is due after every successful load that is newer than the
-  build, even one that loaded nothing new.
+  it or upgrading Streamlit, switch the theme and the width in a browser and check that the page follows and
+  does not keep rerunning. On a phone the first run is that of a wide screen, and a second one follows.
+- Streamlit remembers a theme chosen in the menu per page address; another page opened by its address follows the system.
+- The dashboard asks for a transform after every successful load newer than the build, even one that loaded nothing.
 - The images in `docs/img` and the numbers in the article are copies. After a change of model or data, run the
   article's SQL and `scripts/leicester_figures.py` again and retake the screenshots.
 - Streamlit fits a table column to its first rows, so `show_table` sets the width of name columns itself. A
   click on the "Min" header sorts it as text (`10'` before `2'`). After changing columns or a layout, compare
-  `scrollWidth` with `clientWidth` of `.dvn-scroller` in a browser: no automatic test measures text. At 390
-  pixels some tables of Home still scroll sideways (UI-C).
+  `scrollWidth` with `clientWidth` of `.dvn-scroller` in a browser: no automatic test measures text.
+- At 390 pixels the full league table and the wider tables of the other pages scroll inside their frame; Home and
+  the short league table do not. On a phone the buttons over tables and charts are hidden (search, download,
+  full screen), because they cover the heading above.
+- When a build failed or the marts are old, Data quality says so twice: the message every page has, and its own
+  status line.
 - The colours of chosen buttons in `page_style` rely on attributes inside Streamlit's HTML (`data-selected`).
   After upgrading Streamlit, choose a situation on Matches in both themes and look at the label.
 - No loaded season is `sparse`: that path is tested on synthetic data only.

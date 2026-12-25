@@ -18,6 +18,7 @@ from components.common import (
     xg_note,
 )
 from components.theme import colours
+from components.verdicts import LOSSES, conclusions, reading
 from goallens.db import repository
 
 st.title("xG model")
@@ -34,13 +35,23 @@ model = models.loc[version]
 metrics = model["metrics"]
 test = metrics.get("test")
 source = read(repository.xg_source)
+scope = read(repository.coverage)
+keys = scope["competition_id"].astype(str) + ":" + scope["season_id"].astype(str)
+labels = dict(zip(keys, scope["competition_name"] + " " + scope["season_name"], strict=True))
+trained_on = [labels.get(key, key) for key in model["training_scope"]]
 
+if test:
+    st.info("\n".join(f"- {sentence}" for sentence in conclusions(test, trained_on)))
+    st.caption(
+        "Lower is better for both measures. Better or worse: the 95% confidence interval of the "
+        "difference leaves out zero. No clear difference: it does not."
+    )
 if not models["is_active"].any():
     st.info(
         "No model is active, so the numbers use StatsBomb's xG. "
         "To activate one: `uv run goallens model activate <version>`, then `make score marts`."
     )
-xg_note(source, loaded_seasons())
+xg_note(source, loaded_seasons(), on_model_page=True)
 
 # In display order: jsonb does not keep the order of keys.
 NAMES = {
@@ -48,18 +59,10 @@ NAMES = {
     "model": "GoalLens model",
     "statsbomb": BENCHMARK_XG,
 }
-LOSSES = {"log_loss": "Log loss", "brier": "Brier"}
 
 
 def interval(low: float, high: float, digits: int = 4) -> str:
     return f"{low:.{digits}f} to {high:.{digits}f}"
-
-
-def reading(low: float, high: float) -> str:
-    """What the interval of (model − other) for a loss allows to say."""
-    if high < 0:
-        return "Better"
-    return "Worse" if low > 0 else "No clear difference"
 
 
 def reliability_chart(name: str, colour: str, top: float) -> alt.LayerChart:
@@ -317,11 +320,8 @@ def show_training() -> None:
             "log_loss": "Log loss of the model",
         },
     )
-    scope = read(repository.coverage)
-    keys = scope["competition_id"].astype(str) + ":" + scope["season_id"].astype(str)
-    labels = dict(zip(keys, scope["competition_name"] + " " + scope["season_name"], strict=True))
     st.markdown(
-        f"- Data: {', '.join(labels.get(key, key) for key in model['training_scope'])}. "
+        f"- Data: {', '.join(trained_on)}. "
         "Split by match date; no match is cut in two.\n"
         f"- Features: {', '.join(f'`{f}`' for f in model['feature_list'])}.\n"
         f"- Trained at {model['trained_at']:%Y-%m-%d %H:%M %Z}, version `{version}`."

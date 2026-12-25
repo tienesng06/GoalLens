@@ -69,7 +69,7 @@ xóa, và code model đổi mà dòng cũ vẫn còn. Chưa chậm tới mức �
 ### Airflow chỉ gọi CLI
 Mỗi task là một lệnh `goallens`. DAG không có SQL và không có logic, nên `make` và Airflow không thể lệch
 nhau. Đổi lại, Airflow không thấy bên trong một bước: 180 kết quả dbt hiện thành một ô xanh hoặc đỏ. Chi tiết
-đã có trong `meta.dq_results` và trang Data Quality.
+đã có trong `meta.dq_results` và trang Data quality.
 
 - **Không đặt lịch.** Commit nguồn đã ghim nên chạy hằng tuần sẽ không bao giờ thấy gì mới.
 - **Chỉ `extract` được retry**, vì chỉ nó phụ thuộc mạng. Test dữ liệu fail thì chạy lại vẫn fail.
@@ -124,11 +124,11 @@ Premier League giữ nguyên sau khi thêm giải.
 Mô hình chỉ học Premier League, và chất lượng của nó ở bốn giải kia **chưa được đo**. Không metric nào được tính ở
 đó, để các giải này còn dùng làm tập test sạch cho mô hình sau.
 
-- Trang League và Club vẫn hiện bàn cạnh xG, nên ai cũng có thể cộng ra mô hình đoán cao hay thấp ở một giải.
+- Trang Leagues và Clubs vẫn hiện bàn cạnh xG, nên ai cũng có thể cộng ra mô hình đoán cao hay thấp ở một giải.
   Rò rỉ gián tiếp này được chấp nhận, với điều kiện không dùng nó để quyết định gì về mô hình.
 - Vì vậy chênh lệch "bàn − xG" ở giải mới có thể do đội dứt điểm tốt, **hoặc** do mô hình sai với giải đó. Hiện
   không phân biệt được. Bảng so sánh các giải không có xG vì lý do này.
-- **Một lần nhìn thấy ngoài ý muốn.** Mục Penalty của trang Model Evaluation từng cộng penalty của mọi giải đã
+- **Một lần nhìn thấy ngoài ý muốn.** Mục Penalty của trang xG model từng cộng penalty của mọi giải đã
   nạp, nên khi nạp giải mới nó thành một kết quả của mô hình trên giải mới. Tổng này đã bị nhìn thấy một lần khi
   kiểm trang, và không dùng để chọn gì. Từ `56259a3` mục đó chỉ tính `training_scope` của mô hình.
 
@@ -212,7 +212,7 @@ một database tạm dựng từ fixture.
 | 8. Đảo `score_shots` và `build_marts`; bỏ `--trigger airflow`; thêm `evaluate` vào train; đặt lịch tuần; cho `transform` retry | `make test-dags` fail ở cả năm |
 | 9. Bỏ điều kiện giải trong truy vấn penalty | `test_the_penalty_total_covers_only_the_training_scope` fail |
 | 10. Sửa tỉ số trong `raw.matches`, chạy DAG | **Mọi task xanh.** `load` so nội dung trận với file nguồn, thấy khác và nạp lại, nên lỗi tự hết |
-| 11. Sửa tỉ số trong file nguồn, chạy DAG | `transform` đỏ ở `assert_score_reconciles`, `score_shots` và `build_marts` không chạy, mart giữ nguyên, trang Data Quality nêu tên test |
+| 11. Sửa tỉ số trong file nguồn, chạy DAG | `transform` đỏ ở `assert_score_reconciles`, `score_shots` và `build_marts` không chạy, mart giữ nguyên, trang Data quality nêu tên test |
 | 12. Trả lại file, chạy DAG | Xanh, mart như cũ |
 | 13. Giữ lock từ session khác, chạy DAG | `load_raw` đỏ ngay: `another goallens command is running; try again when it has finished`. Mart giữ nguyên |
 | 14. Bỏ mọi biến Airflow khỏi `.env`, chạy `make up pipeline` | Chạy bình thường |
@@ -229,7 +229,7 @@ Reviewer cài thêm 7 lỗi mà 236 test lúc đó vẫn xanh. Nặng nhất: ch
 chọn. Với một máy và dữ liệu đã ghim, `make` là đủ.
 
 **Vì sao không viết mỗi model dbt thành một task Airflow?**
-Khi đó phải ghi `dq_results` và giữ lock ở hai nơi. Kết quả từng model đã có trên trang Data Quality.
+Khi đó phải ghi `dq_results` và giữ lock ở hai nơi. Kết quả từng model đã có trên trang Data quality.
 
 **Code trong image thuộc root, sao task vẫn sửa được?**
 Vì quyền ghi còn đến từ nhóm. User của Airflow có UID nào cũng thuộc nhóm root, và file có quyền 664. Phải thử ghi

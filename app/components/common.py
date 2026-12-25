@@ -11,7 +11,15 @@ from sqlalchemy import Engine
 from sqlalchemy.exc import OperationalError, ProgrammingError
 from streamlit.delta_generator import DeltaGenerator
 
-from components.theme import colours, current_theme, follow_theme, logo_path, page_style
+from components.phone import TWO_LINES, fit_columns
+from components.theme import (
+    colours,
+    current_theme,
+    follow_browser,
+    is_phone,
+    logo_path,
+    page_style,
+)
 from goallens.db import repository
 from goallens.db.engine import make_engine
 
@@ -131,7 +139,7 @@ def page_frame(run: Callable[[], None]) -> None:
     if link := st.session_state.pop("_open", None):  # a click in a table, see open_link
         page, choice = link
         st.switch_page(f"views/{page}.py", query_params=choice)
-    follow_theme()
+    follow_browser()
     st.html(page_style())
     st.logo(str(logo_path(current_theme())), size=52)
     body = st.container()
@@ -175,18 +183,22 @@ def in_scope(seasons: pd.DataFrame, scope: list[str]) -> pd.Series:
     return keys.isin(scope)
 
 
-def xg_note_text(learned: list[str], unseen: list[str]) -> tuple[str, str]:
+def xg_note_text(
+    learned: list[str], unseen: list[str], on_model_page: bool = False
+) -> tuple[str, str]:
     """The limit of our own xG for the seasons the model learned from, and for the others: the short
-    text that always shows, and the explanation for its tooltip."""
+    text that always shows, and the explanation for its tooltip. It leads to the page of the model,
+    except on that page itself."""
     short, long = [], ["The xG here is estimated by the GoalLens model."]
     if learned:
         names = ", ".join(learned)
         short.append(f"xG includes matches the model was trained on ({names}).")
         long.append(
             f"The model learned from about 70% of the matches of {names}, and those matches are "
-            "part of these numbers, so total xG close to total goals is not proof of a good model. "
-            "See the xG model page for its results on matches it has not seen."
+            "part of these numbers, so total xG close to total goals is not proof of a good model."
         )
+        if not on_model_page:
+            long.append("See the xG model page for its results on matches it has not seen.")
     if unseen:
         names = ", ".join(unseen)
         short.append(f"xG not validated for {names}.")
@@ -197,14 +209,15 @@ def xg_note_text(learned: list[str], unseen: list[str]) -> tuple[str, str]:
     return " ".join(short), " ".join(long)
 
 
-def xg_note(source: str | None, seasons: pd.DataFrame) -> None:
+def xg_note(source: str | None, seasons: pd.DataFrame, on_model_page: bool = False) -> None:
     """That limit, on every page that shows our xG next to goals. Compares the seasons shown with
     the training scope of the model the marts use, which need not be the active one."""
     if source in (None, "statsbomb"):
         return
     models = read(repository.models).set_index("model_version")
     learned = in_scope(seasons, models.loc[source, "training_scope"])
-    short, long = xg_note_text(season_names(seasons[learned]), season_names(seasons[~learned]))
+    names = season_names(seasons[learned]), season_names(seasons[~learned])
+    short, long = xg_note_text(*names, on_model_page)
     st.caption(short, help=long)
 
 
@@ -287,6 +300,12 @@ def _style(column: str, value: object) -> str:
     return f"color: {getattr(colours(), name)}"
 
 
+def _shown(values: pd.Series, how: object) -> list[str]:
+    """The values as the table writes them."""
+    write = how if callable(how) else str if how is None else how.format
+    return [MISSING if pd.isna(value) else write(value) for value in values]
+
+
 def open_link(column: str, row: pd.Series) -> None:
     """Choose what the clicked cell names; page_frame then opens its page."""
     page, choice = LINKS[column]
@@ -344,6 +363,12 @@ def show_table(
             if column in columns and len(table)
         },
     }
+    texts = {name: _shown(table[name], formats.get(name)) for name in table} if is_phone() else {}
+    if texts and (fit := fit_columns(texts)):
+        widths, two_lines = fit
+        options["column_config"] = {n: st.column_config.Column(width=w) for n, w in widths.items()}
+        if two_lines:
+            options["row_height"] = TWO_LINES
     if not links:
         st.dataframe(style, **options)
         return

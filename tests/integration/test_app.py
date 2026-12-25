@@ -215,7 +215,7 @@ def test_every_page_is_in_the_frame(built, monkeypatch, name):
     assert app.title[0].value == TITLES[name]
     assert "StatsBomb Open Data" in words(app.main.markdown)
     assert app.main.get("image") and not app.sidebar.warning
-    assert app.get("bidi_component")  # follow_theme; its JavaScript does not run here
+    assert app.get("bidi_component")  # follow_browser; its JavaScript does not run here
     assert set(logos) == {"goallens_logo_light.png"}
     monkeypatch.setenv("POSTGRES_PORT", "1")
     forget()

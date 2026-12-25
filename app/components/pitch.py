@@ -1,7 +1,7 @@
 """Shot map and shot table. StatsBomb pitch: 120 × 80, every team shoots at x = 120.
 
-The map shows the attacking half with the goal at the top, so y runs left to right. It fills its
-column, and one pitch unit has the same length on both axes.
+The map shows the attacking half with the goal at the top, so y runs left to right. It shows the
+same part of the pitch at every width, and one pitch unit has the same length on both axes.
 """
 
 import math
@@ -11,9 +11,9 @@ import pandas as pd
 import streamlit as st
 
 from components.common import BENCHMARK_XG, show_table, xg_label
-from components.theme import colours
+from components.theme import colours, is_phone
 
-UNIT = 5.5  # largest number of pixels per pitch unit
+UNIT, PHONE_UNIT = 5.5, 4.25  # largest number of pixels per pitch unit; the width of a phone
 LEGENDS = 185  # pixels of height for the two legends and the padding
 GOAL, NO_GOAL = "Goal", "No goal"
 SITUATIONS = {
@@ -54,15 +54,18 @@ def _arc(x: float, y: float, start: float, end: float) -> list[tuple[float, floa
     return [(x + 10 * math.cos(a), y + 10 * math.sin(a)) for a in steps]
 
 
-def _pitch_lines() -> pd.DataFrame:
+def _pitch_lines(bottom: float) -> pd.DataFrame:
+    """The lines of the pitch from x = bottom, at or below the halfway line, up to the goal."""
+    start = max(bottom, 0)
     edge = math.degrees(math.acos(-0.6))  # where the "D" meets the box: 6 units behind the spot
+    circle = math.degrees(math.acos(max((start - 60) / 10, -1)))  # the part of it above the start
     lines = [
-        [(0, 0), (120, 0), (120, 80), (0, 80), (0, 0)],
+        [(start, 0), (120, 0), (120, 80), (start, 80)],
         [(60, 0), (60, 80)],
         [(120, 18), (102, 18), (102, 62), (120, 62)],
         [(120, 30), (114, 30), (114, 50), (120, 50)],
         [(120, 36), (122, 36), (122, 44), (120, 44)],
-        _arc(60, 40, 0, 360),
+        _arc(60, 40, -circle, circle),
         _arc(108, 40, edge, 360 - edge),
     ]
     points = [(i, n, x, y) for i, line in enumerate(lines) for n, (x, y) in enumerate(line)]
@@ -76,13 +79,13 @@ def shot_map(shots: pd.DataFrame, xg_name: str) -> alt.LayerChart:
     shown = shown.assign(result=shown["is_goal"].map({True: GOAL, False: NO_GOAL}))
     bottom = min(60, shown["x"].min() - 2) if len(shown) else 60
     # The size of the plot is known only in the browser, once the legends have taken their part. A
-    # narrow column shows more of the pitch below the shots, a wide one leaves room on the right.
+    # narrow column leaves room below the pitch, a wide one on the right.
     unit = f"min(width / 82, height / {123 - bottom})"
     right, low = alt.ExprRef(f"width / {unit} - 1"), alt.ExprRef(f"123 - height / {unit}")
     across = alt.X("y:Q", scale=alt.Scale(domain=[-1, right], nice=False), axis=None)
     along = alt.Y("x:Q", scale=alt.Scale(domain=[low, 123], nice=False), axis=None)
     pitch = (
-        alt.Chart(_pitch_lines())
+        alt.Chart(_pitch_lines(bottom))
         .mark_line(color=palette.grid, strokeWidth=1.5, clip=True)
         .encode(across, along, detail="line:N", order="order:Q")
     )
@@ -132,7 +135,7 @@ def shot_map(shots: pd.DataFrame, xg_name: str) -> alt.LayerChart:
     )
     return (
         (pitch + points)
-        .properties(height=(123 - bottom) * UNIT + LEGENDS)
+        .properties(height=(123 - bottom) * (PHONE_UNIT if is_phone() else UNIT) + LEGENDS)
         .configure_view(stroke=None)
         .configure_legend(labelColor=palette.grey, titleColor=palette.grey)
     )

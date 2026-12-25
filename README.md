@@ -19,9 +19,9 @@ tested warehouse, and uses that warehouse for an expected goals (xG) model and a
 
 **Status:** all milestones are built. [SPEC.md](SPEC.md) has the full design.
 
-![League Analysis page: the Premier League table next to the ranking by xG difference](docs/img/league_analysis.png)
+![Leagues page: the Premier League table with the rank by xG difference](docs/img/league_analysis.png)
 
-*League Analysis, with xG from the GoalLens model. Before a model is trained, the same page shows StatsBomb's xG
+*Leagues, with xG from the GoalLens model. Before a model is trained, the same page shows StatsBomb's xG
 and other values in the xG columns.*
 
 The model was measured once, on the last 57 matches of the season. It is clearly better than a constant goal
@@ -88,7 +88,7 @@ make pipeline     # download, load, build and test everything
 make app          # open http://localhost:8501
 ```
 
-The dashboard now works, with **StatsBomb's xG**, which it labels "xG (StatsBomb, tạm thời)": interim. The GoalLens
+The dashboard now works, with **StatsBomb's xG**, which it labels "xG (StatsBomb, temporary)". The GoalLens
 model is not in the repository. To use it, train it:
 
 ```bash
@@ -103,7 +103,7 @@ commands. `evaluate` writes `reports/evaluation.md` again with
 your date and commit, so `git status` shows it as changed; `git restore reports/evaluation.md` brings the original
 back.
 
-`make test` runs all tests in about two minutes, in a throwaway `<db>_test` database. Run `make` to list all commands.
+`make test` runs all tests in about three and a half minutes, in a throwaway `<db>_test` database. Run `make` to list all commands.
 
 **If something is in the way**
 
@@ -139,7 +139,7 @@ the list of known JSON key paths used for schema-drift detection. Each load is r
 ## Build and test the warehouse
 
 ```bash
-make transform  # dbt build of staging and core with their tests (~25 s)
+make transform  # dbt build of staging and core with their tests (~30 s)
 make score      # xG of every shot from the active model, if there is one (~3 s)
 make marts      # dbt build of the marts with their tests (~5 s)
 make pipeline   # extract, load, transform, score and marts, stopping at the first failure
@@ -191,20 +191,32 @@ manual, outside Airflow.
 make app        # http://localhost:8501, reachable from this machine only
 ```
 
-Pages: Overview, Match Explorer, Player Analysis, Club Analysis, League Analysis, Model
-Evaluation and Data Quality. The interface is in Vietnamese. It reads the marts and
-the model registry, refreshes after every command that changes them, and warns when the latest build
-failed, when the marts are out of date, or when they do not use the active model.
+The menu has five football pages and two about the data:
 
-It follows the system's light or dark theme; the menu at the top right can override that.
+| Page | Shows |
+|---|---|
+| Home | Top scorers, best xG difference and biggest wins of a league, and what is loaded |
+| Leagues | League table next to the rank by xG difference, goals against xG, the leagues side by side |
+| Clubs | Position, results, attack and defence against xG, shot maps |
+| Players | Goals and xG, shot map, figures per 90 minutes |
+| Matches | Score and scorers, the teams side by side, biggest chances, shot map |
+| xG model | Three conclusions about the model, then the test results behind them |
+| Data quality | One line that says whether the data is all right, then loads, checks and warnings |
 
-![Club Analysis page in the dark theme: Leicester City, 81 points, xG difference +17.3](docs/img/club_analysis_dark.png)
+A choice of league, club, player or match stays when you change page, and is part of the address, so a link opens the
+same page. Click a green name, date or score in a table to open its page. Names are found with or without accents.
 
-*Club Analysis for Leicester City, with xG from the GoalLens model.*
+The dashboard reads the marts and the model registry, refreshes after every command that changes them, and warns when the
+latest build failed, when the marts are out of date, or when they do not use the active model. It follows the system's
+light or dark theme; the menu at the top right can override that. The pages also fit the width of a phone.
 
-![Model Evaluation page: test metrics and reliability charts](docs/img/model_evaluation.png)
+![Clubs page in the dark theme: Leicester City, first with 81 points, xG difference +17.3](docs/img/club_analysis_dark.png)
 
-*Model Evaluation: the GoalLens model next to the baseline and StatsBomb's xG, on the test matches.*
+*Clubs: Leicester City, with xG from the GoalLens model.*
+
+![xG model page: three conclusions, the test metrics and the reliability charts](docs/img/model_evaluation.png)
+
+*xG model: the GoalLens model next to the baseline and StatsBomb's xG, on the test matches.*
 
 ## Limitations
 

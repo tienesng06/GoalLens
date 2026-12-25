@@ -14,7 +14,7 @@ from components.common import (
     xg_note,
 )
 from components.header import show_header, title_row
-from components.theme import colours
+from components.theme import colours, is_phone
 from goallens.db import repository
 
 NAMED = 6  # clubs with a name in the scatter plot
@@ -51,7 +51,11 @@ show_missing_matches(*keys)
 
 def show_season_table() -> None:
     size = st.segmented_control(
-        "Columns", ["Short", "Full"], default="Full", required=True, label_visibility="collapsed"
+        "Columns",
+        ["Short", "Full"],
+        default="Short" if is_phone() else "Full",  # the points must be in sight
+        required=True,
+        label_visibility="collapsed",
     )
     short = {
         "rank": "Pos",
@@ -88,7 +92,7 @@ def show_season_table() -> None:
     xg_note(source, pd.DataFrame([season]))
 
     # Each box is as wide as its text and wraps to the next line, so nothing is cut off.
-    averages = st.container(horizontal=True, gap="large")
+    averages = st.container(horizontal=True, gap="large", key="numbers_league")
     averages.metric(
         "Shot conversion",
         f"{season.conversion_rate:.1%}",

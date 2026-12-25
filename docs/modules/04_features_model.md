@@ -36,7 +36,7 @@ core ─► features.             active model ─► ml.             marts.mart
 | `src/goallens/ml/registry.py` | Ghi và kiểm artifact, activate |
 | `src/goallens/ml/score.py` | Chấm mọi cú sút trong một transaction |
 | `src/goallens/transform.py` | Hai lần build dbt, các điều kiện từ chối |
-| `app/views/model_evaluation.py` | Trang Model Evaluation |
+| `app/views/model_evaluation.py` | Trang xG model |
 
 ## 3. Công nghệ và phương pháp
 
@@ -203,9 +203,9 @@ Mới thử trên một máy; trường hợp khác CPU chỉ có test giả l�
 
 | Trang | Ảnh |
 |---|---|
-| Model Evaluation | [model_evaluation.png](../../reports/figures/model_evaluation.png) |
-| Overview | [m4_overview.png](img/m4_overview.png) |
-| League Analysis | [m4_league_analysis.png](img/m4_league_analysis.png) |
+| xG model (khi đó: Model Evaluation) | [model_evaluation.png](../../reports/figures/model_evaluation.png) |
+| Home (Overview) | [m4_overview.png](img/m4_overview.png) |
+| Leagues (League Analysis) | [m4_league_analysis.png](img/m4_league_analysis.png) |
 
 ## 5. Đọc code theo thứ tự
 
@@ -255,7 +255,7 @@ Reviewer cài thêm 7 lỗi mà cả 205 test lúc đó vẫn xanh. Sau khi bổ
 | Baseline lấy tỉ lệ bàn của chính tập test | `test_evaluation_compares_with_the_training_rate_and_statsbombs_xg` |
 | Dự đoán "StatsBomb" bị thay bằng dự đoán của mô hình | Cùng test đó |
 | CI 95% thành khoảng 5–95 | `test_interval_leaves_out_two_and_a_half_percent_on_each_side` |
-| Trang đảo "Tốt hơn" và "Kém hơn" | `test_the_page_shows_the_registered_test_metrics`, nay có đủ ba trường hợp |
+| Trang đảo "Better" và "Worse" | `test_the_page_shows_the_registered_test_metrics`, nay có đủ ba trường hợp |
 | `Right Foot` thành `other` | dbt unit test `assist_type_priority_and_body_part` |
 | `activate` không kiểm artifact | `test_a_model_without_its_artifact_does_not_replace_the_active_one` |
 | Marts ghi `run_id` của lần load mới nhất | `test_marts_are_recorded_under_the_load_that_core_read` |

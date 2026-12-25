@@ -2,6 +2,7 @@
 
 import streamlit as st
 
+from components.checks import build_status, warning_texts
 from components.common import BUILD, read, show_table
 from goallens.db import repository
 
@@ -9,10 +10,16 @@ SEVERAL = "several models"
 
 st.title("Data quality")
 
-st.subheader("Data freshness")
 build = read(repository.latest_build)
 freshness = read(repository.freshness)
-left, right = st.columns(2)
+loaded_later = not freshness.empty and freshness["not_built"].item()
+kind, line = build_status(build, not (loaded_later or read(repository.marts_behind)))
+getattr(st, kind)(line)
+if warnings := warning_texts(build):
+    st.markdown("\n".join(["**Warnings**", "", *(f"- {text}" for text in warnings)]))
+
+st.subheader("Data freshness")
+left, right = st.container(key="numbers_freshness").columns(2)
 if freshness.empty:
     left.metric("Last load", "None yet")
 else:
@@ -48,7 +55,8 @@ if build.empty:
     st.info(f"No build yet. Run `{BUILD}`.")
 else:
     counts = build["status"].value_counts()
-    for column, (status, count) in zip(st.columns(len(counts)), counts.items(), strict=True):
+    boxes = st.container(key="numbers_build").columns(len(counts))
+    for column, (status, count) in zip(boxes, counts.items(), strict=True):
         column.metric(status, count)
     # A test that reads several models has no single model: name it so, never drop the row.
     build["model"] = build["model"].fillna(SEVERAL)

@@ -1,10 +1,20 @@
 """Home: what GoalLens is, the best of one league, and what is loaded."""
 
+import pandas as pd
 import streamlit as st
 
 from components.choices import pick_season
-from components.common import COVERAGE, loaded_seasons, read, show_table, xg_label, xg_note
+from components.common import (
+    COVERAGE,
+    MISSING,
+    loaded_seasons,
+    read,
+    show_table,
+    xg_label,
+    xg_note,
+)
 from components.header import show_header
+from components.theme import is_phone
 from goallens.db import repository
 
 st.title("GoalLens")
@@ -87,20 +97,34 @@ coverage = seasons["coverage_class"].map(COVERAGE)
 for row in seasons[seasons["coverage_class"] == "single_club"].itertuples():
     club = read(repository.clubs, int(row.competition_id), int(row.season_id))["team_name"]
     coverage[row.Index] += f" ({club.iloc[0]})"
-show_table(
-    seasons.assign(coverage=coverage),
-    {
-        "competition_name": "League",
-        "season_name": "Season",
-        "coverage": "Coverage",
-        "matches_loaded": "Loaded",
-        "expected_matches": "Expected",
-        "missing_matches": "Missing",
-        "shots": "Shots",
-        "goals": "Goals",
-        "goals_per_match": "Goals per match",
-    },
-)
+if is_phone():
+
+    def whole(number: float) -> str:
+        return MISSING if pd.isna(number) else f"{number:.0f}"
+
+    # Nine columns do not fit on a phone: the same figures as a list.
+    for row in seasons.assign(coverage=coverage).itertuples():
+        st.markdown(
+            f"**{row.competition_name} {row.season_name}** · {row.coverage}  \n"
+            f"Matches: {row.matches_loaded} loaded, {whole(row.expected_matches)} expected, "
+            f"{whole(row.missing_matches)} missing  \n"
+            f"Shots: {row.shots} · Goals: {row.goals}, {row.goals_per_match:.2f} per match"
+        )
+else:
+    show_table(
+        seasons.assign(coverage=coverage),
+        {
+            "competition_name": "League",
+            "season_name": "Season",
+            "coverage": "Coverage",
+            "matches_loaded": "Loaded",
+            "expected_matches": "Expected",
+            "missing_matches": "Missing",
+            "shots": "Shots",
+            "goals": "Goals",
+            "goals_per_match": "Goals per match",
+        },
+    )
 partial = seasons[seasons["coverage_class"] != "full"]
 for row in partial.itertuples():
     # Bold, or Markdown reads "1. Bundesliga" as a numbered list.

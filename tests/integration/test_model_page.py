@@ -91,6 +91,7 @@ def test_a_model_that_was_not_evaluated_shows_no_test_result(built, engine, metr
     app = run_page(PAGE)
     assert "No model is active" in words(app.info)
     assert f"model evaluate {VERSION}" in words(app.warning)
+    assert "Measured on" not in words(app.info)  # nothing to conclude yet
     assert "Test-set results" not in words(app.subheader)
     assert app.dataframe[0].value["Part"].tolist() == [
         "Train (learning)",
@@ -134,6 +135,63 @@ def test_the_page_shows_the_registered_test_metrics(built, metrics):
     assert "been used for logreg-0" in words(app.markdown)
 
 
+def conclusions(app) -> list[str]:
+    (box,) = [i.value for i in app.info if "Measured on" in i.value]
+    return box.split("\n")
+
+
+def test_the_page_opens_with_three_conclusions_from_the_registry(built, metrics):
+    test = metrics[1]
+
+    def numbers(other):
+        ours, theirs = test["metrics"]["model"], test["metrics"][other]
+        return ", ".join(
+            f"{label} {ours[loss]:.4f} against {theirs[loss]:.4f}"
+            for loss, label in (("log_loss", "Log loss"), ("brier", "Brier"))
+        )
+
+    app = run_page(PAGE)
+    assert conclusions(app) == [
+        "- **Mixed against guessing the average goal rate: better on Log loss, no clear difference "
+        f"on Brier.** {numbers('baseline')}.",
+        "- **Mixed against StatsBomb's xG: worse on Log loss, no clear difference on Brier.** "
+        f"{numbers('statsbomb')}.",
+        f"- **Measured on {test['partition']['matches']} matches only,** the last of "
+        "Premier League 2015/2016. How good it is in other leagues and seasons is not known.",
+    ]
+    order = [e.type for e in app.main if e.type in ("info", "subheader", "arrow_data_frame")]
+    assert order[0] == "info"  # above every table and heading
+
+
+def test_the_conclusions_change_with_the_registry(built, engine, metrics):
+    """A model worse than guessing, on other matches."""
+    entry, test = json.loads(json.dumps(metrics))
+    test["metrics"]["model"] |= {"log_loss": 0.4112, "brier": 0.1203}
+    test["metrics"]["baseline"] |= {"log_loss": 0.3344, "brier": 0.0951}
+    for loss in ("log_loss", "brier"):
+        test["model_minus"]["baseline"][loss]["interval"] = [0.01, 0.12]
+        test["model_minus"]["statsbomb"][loss]["interval"] = [-0.03, 0.04]
+    test["partition"]["matches"] = 12
+    write = "metrics = CAST(:m AS jsonb), training_scope = CAST(:s AS jsonb)"
+    update(engine, write, m=json.dumps(entry | {"test": test}), s=json.dumps(["2:27", "99:1"]))
+    try:
+        forget()
+        app = run_page(PAGE)
+    finally:
+        update(engine, write, m=json.dumps(entry | {"test": metrics[1]}), s=json.dumps(["2:27"]))
+    worse, unclear, measured = conclusions(app)
+    assert worse == (
+        "- **Worse than guessing the average goal rate.** "
+        "Log loss 0.4112 against 0.3344, Brier 0.1203 against 0.0951."
+    )
+    assert unclear.startswith("- **No clear difference from StatsBomb's xG.** Log loss 0.4112")
+    # A season that is not loaded has no name: its key, here and under Training.
+    assert measured.startswith(
+        "- **Measured on 12 matches only,** the last of Premier League 2015/2016, 99:1."
+    )
+    assert "- Data: Premier League 2015/2016, 99:1. " in words(app.markdown)
+
+
 def test_the_theme_changes_colours_only_on_the_model_page(built):
     assert assert_only_the_theme_changes(PAGE) == 3
 
@@ -150,6 +208,7 @@ def test_every_page_names_the_model_once_the_marts_use_it(built, engine, setting
         assert "active model is" not in page, name
         assert (NOTE in page) == (name != "data_quality.py"), name
         assert f"xG model: GoalLens · {VERSION}" in words(app.main.caption), name
+        assert ("See the xG model page" in page) == (name not in ("data_quality.py", PAGE)), name
     app = run_page("match_explorer.py")
     assert {"xG", "xG (StatsBomb)"} <= set(app.dataframe[0].value.columns)
     assert "GoalLens does not see the goalkeeper or the defenders" in words(app.caption)

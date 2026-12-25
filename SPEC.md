@@ -813,41 +813,62 @@ The dashboard reads `marts.*`, `ml.model_registry` and, for freshness and data q
 read-only and through `goallens.db.repository`. The `meta` tables are read directly because
 `dq_results` is written after `dbt build`: a mart over it would always be one build late.
 
-Every page shows the StatsBomb attribution.
+The interface is in English. Every page shows the StatsBomb attribution under its content. The menu has two
+groups: *Football*, for readers, and *About the data*, which exposes the engineering work.
 
-1. **Overview** — coverage from `mart_coverage` (partial seasons flagged), goal rate, active model
-   version and its headline metrics (from M4), pipeline freshness (last successful load, last
-   build). States where the xG values come from and that they are model estimates.
-2. **Match Explorer** — select competition-season → match. Shot map (goals vs non-goals, marker
-   size = xG), team and shot-type filters, shot table with model xG and StatsBomb xG.
-3. **Player Analysis** — select competition-season → player. Shots, goals, xG, npxG, goals − xG,
-   per-90 values, minutes and shot count shown prominently. Small samples are labelled as such;
-   goals − xG is not presented as proof of finishing skill.
-4. **Club Analysis** — select competition-season → club. Record and points, xG for/against, npxG,
-   goals − xG in attack and defence, rolling xG-difference trend, shot maps for and against,
-   home/away and set-piece splits, main shooters. Only clubs allowed by §3.5 are selectable.
-5. **League Analysis** — select a `full` competition-season. League table next to the xG-difference
-   ranking, attack-vs-defence scatter (xG for vs xG against), over- and under-performance against
-   xG, league averages. Side-by-side comparison of the leagues on
-   real results only (goals, shots, conversion, home advantage, points spread): no xG, because the
-   model is measured on its own training season only and its error elsewhere is unknown. Incomplete competitions are
-   listed as unavailable, with the reason.
-6. **Model Evaluation** — baseline vs model vs StatsBomb benchmark, reliability diagram, ROC curve,
-   error analysis, training scope, split cutoffs, model version, use of the test set, and what the
-   penalty rate does to goals − xG in the seasons the model learned from, never in others. Test
-   metrics come from the registry only, never from the marts.
-7. **Data Quality** — latest run status, row counts, rejected records by reason, dbt test results,
-   schema-drift warnings. This page exposes the engineering work.
-8. **Shot xG Calculator (optional)** — inputs limited to the active model's features; uses the shared
-   Python feature code; validates ranges; output labelled as an estimate.
+**Football**
+
+1. **Home** — what GoalLens is in one sentence, with matches, shots and goals. Top scorers, best xG difference
+   and biggest wins of one league at a time: never a ranking by xG across leagues. Coverage from
+   `mart_coverage` (partial seasons flagged). States where the xG values come from and that they are model
+   estimates.
+2. **Leagues** — select a `full` competition-season; the others are listed as unavailable, with the reason. Three
+   tabs. *Table*: the league table next to the rank by xG difference, in a short and a full form. *xG
+   analysis*: scatter of xG for against xG against, goals − xG in attack and defence. *Compare leagues*: real
+   results only (goals, shots, conversion, home advantage, points spread), no xG, because the
+   model is measured on its own training season only and its error elsewhere is unknown.
+3. **Clubs** — position, points, record and xG difference, goals against xG in attack and defence, rolling
+   xG-difference trend, results, home/away and set-piece splits, shot maps for and against, main shooters. Only
+   clubs allowed by §3.5 are selectable; a club of a `single_club` season has no position.
+4. **Players** — goals, xG and non-penalty goals − xG, with minutes and shot count next to the name; shot map,
+   per-90 values, biggest chances, all shots. Small samples are labelled as such; goals − xG is not presented as
+   proof of finishing skill.
+5. **Matches** — score, scorers and minutes; bars comparing xG, npxG, shots and StatsBomb's xG; biggest chances;
+   shot map (goals vs non-goals, marker size = xG); shot table with model xG and StatsBomb xG.
+
+**About the data**
+
+6. **xG model** — opens with three conclusions: against the baseline, against StatsBomb's xG, and how few
+   matches were measured. They are made from the registry entry, not written by hand: a comparison says "better" or "worse"
+   only when the 95% interval of the difference leaves out zero. Then baseline vs model vs StatsBomb
+   benchmark, reliability diagram, ROC curve, error analysis, training scope, split cutoffs, model version, use of the
+   test set, and what the penalty rate does to goals − xG in the seasons the model learned from, never in others.
+   Test metrics come from the registry only, never from the marts.
+7. **Data quality** — opens with one status line from the latest builds in `meta.dq_results`: OK, not OK, not
+   up to date, not finished, or not checked yet. Each warning follows in a sentence; a test makes sure that every
+   dbt test of severity `warn` has one. Then freshness, latest loads, dbt results, rejected records by
+   reason, schema drift, row counts and flagged rows.
+
+A shot xG calculator, limited to the active model's features, stays an optional idea.
+
+**Choices.** League, club, player and match are chosen in the same pickers on every football page. A choice stays when the
+page changes and stands in the address, by id, so a link opens the same page. Names are found with and without
+accents. Names in tables open the page of the club, player or match. Shots can be filtered by the three situations of
+the mart (open play, set piece, penalty); the filter changes the map and the list of shots, never a total, and the
+page says so. Minutes are written as in football (`66'`, `90+5'`).
+
+**Phone.** At 390 pixels no page scrolls sideways and big numbers stand up to three in a row. Leagues opens with the
+short table, so the points are in sight, and Home shows coverage as a list. Wider tables, such as the full league table,
+scroll inside their own frame. A shot map shows the same part of the pitch at every width. Only the
+browser knows the width: a small component reports it, and the page runs once more.
 
 Club and league pages state that goals − xG over one season mixes finishing, goalkeeping and
 chance, and does not by itself prove quality or luck.
 
 The dashboard has a light and a dark theme. It follows the system, and the reader can choose in
 Streamlit's menu. Chart colours come from one palette per theme (`app/components/theme.py`), checked for
-contrast by a test. Streamlit does not rerun a page when its theme changes, so a small component on every
-page asks for one rerun when the background and the palette disagree. The theme changes no number.
+contrast by a test. Streamlit does not rerun a page when its theme changes, so the same component
+asks for one rerun when the background and the palette disagree. Neither the theme nor the width changes a number.
 
 UX requirements: handle database and model errors; useful empty-state messages; explicit units and
 definitions; cache reads keyed by the latest `meta.dq_results.id`, the latest load run and the state of the model
@@ -863,7 +884,7 @@ Any other season: the model has seen none of it, and its quality there has not b
 can still add up goals and xG of such a league; that indirect look at clean test data is accepted, and
 no decision about a model may be based on it.
 
-Club and League Analysis name the matches the source lacks (`mart_missing_matches`). Season pickers list
+Clubs and Leagues name the matches the source lacks (`mart_missing_matches`). Season pickers list
 `full` seasons first.
 
 ---
@@ -922,7 +943,7 @@ goallens/
 │   └── goallens_train.py
 ├── app/
 │   ├── streamlit_app.py
-│   ├── components/{common,pitch,theme}.py
+│   ├── components/                 # frame and tables, pickers, header, pitch, theme, phone, texts
 │   ├── assets/                     # logos (§3.2)
 │   └── views/                      # one file per page; not pages/, see streamlit_app.py
 ├── LICENSE                         # MIT for the code; lists what it does not cover
@@ -1023,8 +1044,8 @@ every exception is explained; `dbt docs` lineage renders.
 
 ### M3 — Marts and dashboard v1 (no model yet)
 **Deliverables:** `mart_coverage`, `mart_match_shots`, `mart_match_summary`, `mart_player_season`,
-`mart_club_season`, `mart_club_match_trend`, `mart_league_table`, `mart_league_season` (with StatsBomb xG as the interim xG column, clearly labelled); Overview, Match Explorer, Player
-Analysis, Club Analysis, League Analysis (Premier League 2015/16) and Data Quality pages.
+`mart_club_season`, `mart_club_match_trend`, `mart_league_table`, `mart_league_season` (with StatsBomb xG as the interim xG column, clearly labelled); Home, Matches,
+Players, Clubs, Leagues (Premier League 2015/16) and Data quality pages.
 **Acceptance:** the computed Premier League 2015/16 table matches the official final table;
 filters query correct records; no source edits needed to change selection; empty
 and error states handled. The project is a complete data product at this point.
@@ -1032,14 +1053,14 @@ and error states handled. The project is a complete data product at this point.
 ### M4 — Features, models and batch scoring
 **Deliverables:** `features.shot_model_input`, shared geometry module, split, baseline, Logistic
 Regression, evaluation report, `ml.model_registry`, batch scoring, marts switched to the active
-model, Model Evaluation page.
+model, xG model page.
 **Acceptance:** train/test matches disjoint (tested); preprocessing fitted on training only
 (tested); log loss, Brier, ROC-AUC and reliability diagram reported for baseline, model and
 StatsBomb benchmark; results reproducible from documented commands.
 
 ### M5 — Orchestration, incremental loads, scale
 **Deliverables:** Airflow Compose profile and image; `goallens_pipeline` and `goallens_train` DAGs;
-scope extended to the other 2015/16 leagues; cross-league comparison on the League Analysis page; `fact_events` converted to an incremental model
+scope extended to the other 2015/16 leagues; cross-league comparison on the Leagues page; `fact_events` converted to an incremental model
 (`delete+insert` on `match_id`) if full rebuilds become slow, with before/after timings.
 **Acceptance:** DAGs pass integrity tests; adding a league is a configuration change only (below); a
 rerun at the same commit is a no-op; the Bundesliga is classified `single_club` and does not appear in

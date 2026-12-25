@@ -15,7 +15,10 @@ Thiếu lớp marts thì mỗi trang tự viết công thức riêng, và hai tr
 3. Bảng xếp hạng khớp từng cột với bảng chính thức.
 4. Khi dữ liệu cũ, hỏng hoặc chưa có, dashboard nói rõ điều đó.
 
-GoalLens chưa có mô hình xG. Mọi xG ở M3 là của StatsBomb, và dashboard ghi rõ "tạm thời".
+GoalLens chưa có mô hình xG. Mọi xG ở M3 là của StatsBomb, và dashboard ghi rõ "temporary".
+
+> Phần marts ở đây vẫn đúng. Giao diện đã được làm lại sau M6: tên trang, ô chọn, bảng và bản điện thoại xem ở
+> [07_dashboard_ui.md](07_dashboard_ui.md). Tên trang dưới đây là tên mới; số đo và ảnh ở mục 4 là của M3.
 
 ## 2. Bản đồ
 
@@ -38,10 +41,10 @@ marts.* + meta.* ─► repository.py ─► components/common.py (cache, khung,
 | `scripts/fetch_official_table.py` | Tạo seed trên. Chỉ chạy tay, `make` không bao giờ gọi mạng để lấy nó |
 | `migrations/versions/0004_dq_results_unit_test.py` | `dq_results` nhận thêm loại `unit_test` |
 | `src/goallens/db/repository.py` | Mọi câu SQL của dashboard |
-| `app/streamlit_app.py` | Điểm vào: khai báo 6 trang, bọc trang trong khung chung |
-| `app/components/common.py` | Đọc có cache, khung và thông báo lỗi, nhãn xG, chọn mùa, bảng |
+| `app/streamlit_app.py` | Điểm vào: khai báo các trang, bọc trang trong khung chung |
+| `app/components/common.py` | Đọc có cache, khung và thông báo lỗi, nhãn xG, bảng |
 | `app/components/pitch.py` | Shot map và bảng cú sút |
-| `app/views/*.py` | 6 trang |
+| `app/views/*.py` | Mỗi trang một file. M3 có sáu, M4 thêm trang xG model |
 
 ## 3. Công nghệ và phương pháp
 
@@ -67,7 +70,7 @@ tầng, nên công thức điểm chỉ nằm ở `mart_match_summary` và phép
 `coverage_class` tính ở `dim_competition_season` (M2), các mart chỉ đọc lại:
 - `full`: mọi mart;
 - `single_club`: `mart_club_season` chỉ giữ câu lạc bộ có mặt trong mọi trận, không có bảng xếp hạng;
-- `sparse`: chỉ xem trận và shot map. Trang cầu thủ không hiện tổng mùa hay per 90.
+- `sparse`: chỉ xem trận và shot map. Trang Players không hiện tổng mùa hay per 90.
 
 ### Ba loại kiểm tra bổ sung cho nhau
 - **Data test** chạy trên dữ liệu thật mỗi lần build. Nhưng dữ liệu thật chỉ có một mùa `full`, nên
@@ -103,12 +106,13 @@ lần thì lỗi biến mất, nên rất dễ bỏ sót. Tên khác `pages/` th
 
 | Tình huống | Người xem thấy |
 |---|---|
-| Mất kết nối DB | "Chạy `make up`" |
-| Chưa có mart | "Chạy `make transform`" |
+| Mất kết nối DB | "Run `make up`" |
+| Chưa có mart | "Run `make transform score marts`" |
 | Test fail sau khi bảng đã thay | Tên bảng **đã bị thay** bằng dữ liệu không qua test |
 | Model lỗi hoặc bị SKIP | Tên bảng **vẫn là bản cũ** |
 | dbt dừng, không ghi kết quả | Không biết bảng nào đã đổi |
-| Có lần load thành công mới hơn build | Nhắc chạy `make transform` |
+| Transform chạy sau lần dựng marts cuối | Số có thể cũ hơn core, nhắc dựng lại |
+| Có lần load thành công mới hơn build | Nhắc chạy `make transform score marts` |
 
 Dòng cuối so "mới hơn", không so "khác run". Nếu một lần load fail rồi transform, build gắn với lần
 load fail đó, khác lần thành công gần nhất nhưng không hề cũ. Đổi lại, một lần load không nạp gì mới
@@ -121,7 +125,7 @@ thắng là chấm đặc, còn lại là vòng rỗng, nên không phải dựa
 
 Hình rộng bằng cột. Chỉ trình duyệt mới biết cột rộng bao nhiêu và chú thích chiếm bao nhiêu chiều cao,
 nên giới hạn trục là biểu thức Vega theo `width` và `height`. Nhờ vậy một đơn vị sân luôn dài bằng nhau
-ở hai trục: cột hẹp thì thấy thêm phần sân phía dưới, cột rộng thì chừa trống bên phải.
+ở hai trục. Phần sân được vẽ thì giống nhau ở mọi bề ngang: cột hẹp chừa trống bên dưới, cột rộng chừa trống bên phải.
 
 **Phương án đã loại:** `mplsoccer` (thêm phụ thuộc chỉ để vẽ vài đường), mart cho `dq_results` (ghi
 sau `dbt build` nên luôn chậm một lần build), `SELECT` trực tiếp trong từng trang.
@@ -151,12 +155,12 @@ sau `dbt build` nên luôn chậm một lần build), `SELECT` trực tiếp tro
 
 | Trang | Ảnh |
 |---|---|
-| Overview | [m3_overview.png](img/m3_overview.png) |
-| Match Explorer | [m3_match_explorer.png](img/m3_match_explorer.png) |
-| Player Analysis | [m3_player_analysis.png](img/m3_player_analysis.png) |
-| Club Analysis | [m3_club_analysis.png](img/m3_club_analysis.png) |
-| League Analysis | [m3_league_analysis.png](img/m3_league_analysis.png) |
-| Data Quality | [m3_data_quality.png](img/m3_data_quality.png) |
+| Home (khi đó: Overview) | [m3_overview.png](img/m3_overview.png) |
+| Matches (Match Explorer) | [m3_match_explorer.png](img/m3_match_explorer.png) |
+| Players (Player Analysis) | [m3_player_analysis.png](img/m3_player_analysis.png) |
+| Clubs (Club Analysis) | [m3_club_analysis.png](img/m3_club_analysis.png) |
+| Leagues (League Analysis) | [m3_league_analysis.png](img/m3_league_analysis.png) |
+| Data quality | [m3_data_quality.png](img/m3_data_quality.png) |
 
 Đọc thử: Leicester vô địch với 81 điểm nhưng chỉ đứng thứ 5 theo hiệu số xG (+20,1; Arsenal +31,5).
 Họ ghi bàn gần đúng bằng xG và thủng lưới ít hơn xG đối thủ khoảng 10 bàn. Số liệu không cho biết đó
@@ -205,8 +209,8 @@ Các thí nghiệm dưới đây đã được chạy thật.
 | Lật trái phải shot map | `test_shot_map_is_not_mirrored_and_keeps_its_proportions` fail | |
 | Chỉ lọc `full` ở cuối `mart_league_season` | Unit test lỗi "division by zero" | Lúc đầu unit test vẫn pass, vì `expect` không có cột `home_advantage` |
 | Xóa hết dòng của seed bảng chính thức | Test so sánh pass, `assert_official_table_is_complete` fail | |
-| Tắt DB khi mở dashboard | Cả 6 trang báo "Chạy `make up`" và vẫn có attribution | |
-| Overview khi chưa có lần load nào thành công | Trước khi sửa: trang văng lỗi. `/code-review` tìm ra, nay hiện "Chưa có" | Load fail vẫn giữ các trận đã nạp xong |
+| Tắt DB khi mở dashboard | Mọi trang báo "Run `make up`" và vẫn có attribution | |
+| Home khi chưa có lần load nào thành công | Trước khi sửa: trang văng lỗi. `/code-review` tìm ra; nay Data quality hiện "None yet" | Load fail vẫn giữ các trận đã nạp xong |
 
 ## 7. Câu hỏi tự kiểm tra
 

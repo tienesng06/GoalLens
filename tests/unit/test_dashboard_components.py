@@ -65,6 +65,15 @@ def test_xg_note_tells_learned_seasons_from_the_others():
     assert unseen in only_unseen and "70%" not in only_unseen
 
 
+def test_the_xg_note_leads_to_the_model_page_except_on_that_page():
+    short, elsewhere = xg_note_text(["A"], ["B"])
+    assert "See the xG model page" in elsewhere
+    assert xg_note_text(["A"], ["B"], on_model_page=True) == (
+        short,
+        elsewhere.replace(" See the xG model page for its results on matches it has not seen.", ""),
+    )
+
+
 SHOT = {
     "player_name": "P",
     "team_name": "T",
