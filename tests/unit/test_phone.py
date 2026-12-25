@@ -54,6 +54,14 @@ def test_a_table_too_wide_for_two_lines_keeps_its_own_widths():
     assert fit_columns({f"Column {n}": ["a value of some length"] for n in range(6)}) is None
 
 
+@pytest.mark.parametrize(("letters", "fits"), [(70, True), (72, False)])
+def test_two_lines_are_for_a_column_only_a_little_too_wide(letters, fits):
+    """541 pixels must lose 34% to fit in 356, and 556 must lose 36%: a line then holds too little
+    for words to stay whole."""
+    found = fit_columns({"Match": ["n" * letters]})
+    assert found == (({"Match": PHONE}, True) if fits else None)
+
+
 def test_the_browser_tells_python_that_the_screen_is_a_phone(session):
     assert theme.is_phone() is False  # before it has told
     for phone in (True, False):
@@ -99,6 +107,15 @@ def test_the_map_ends_at_the_halfway_line_at_every_width(session):
     assert (circle["y"].min(), circle["y"].max()) == pytest.approx((30, 50))
     # 63 units and the legends. At 356 pixels a unit takes 356 / 82 = 4.3: nothing is left empty.
     assert (wide.height, phone.height) == (63 * 5.5 + 185, 63 * 4.25 + 185)
+
+
+def test_the_boxes_and_the_goal_have_their_real_size(session):
+    """StatsBomb's pitch: the penalty area is 18 deep and 44 wide, the goal area 6 and 20."""
+    drawn = lines(shot_map(pd.DataFrame([SHOT | {"x": 110.0, "y": 10.0}]), "xG"))
+    corners = {n: list(zip(line["x"], line["y"], strict=True)) for n, line in drawn.groupby("line")}
+    assert corners[2] == [(120, 18), (102, 18), (102, 62), (120, 62)]
+    assert corners[3] == [(120, 30), (114, 30), (114, 50), (120, 50)]
+    assert corners[4] == [(120, 36), (122, 36), (122, 44), (120, 44)]
 
 
 @pytest.mark.parametrize(("x", "bottom", "circle_from"), [(57.0, 55, 55), (40.0, 38, 50)])

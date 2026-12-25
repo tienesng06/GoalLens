@@ -135,6 +135,14 @@ def test_the_page_shows_the_registered_test_metrics(built, metrics):
     assert "been used for logreg-0" in words(app.markdown)
 
 
+def test_the_page_says_how_to_read_better_and_worse(built):
+    """The words must be those of verdicts.reading: a loss, and an interval on one side of zero."""
+    assert (
+        "Lower is better for both measures. Better or worse: the 95% confidence interval of the "
+        "difference leaves out zero. No clear difference: it does not."
+    ) in [c.value for c in run_page(PAGE).caption]
+
+
 def conclusions(app) -> list[str]:
     (box,) = [i.value for i in app.info if "Measured on" in i.value]
     return box.split("\n")

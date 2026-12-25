@@ -161,6 +161,29 @@ def test_leagues_opens_with_the_points_in_sight_on_a_phone(full_season):
     assert "xGD" in phone.dataframe[0].value
 
 
+def turned(app, phone: bool) -> str:
+    """The columns chosen after the screen changes its width, as follow_browser reports it."""
+    app.session_state["_phone"] = phone
+    app.run()
+    chosen = app.segmented_control[0].value
+    assert ("xGD" in app.dataframe[0].value) == (chosen == "Full")
+    return chosen
+
+
+def test_the_chosen_columns_survive_turning_the_phone(full_season):
+    app = run_page("league_analysis.py", _phone=True)
+    app.segmented_control[0].select("Full").run()
+    assert [turned(app, phone) for phone in (False, True)] == ["Full", "Full"]
+    app.segmented_control[0].select("Short").run()
+    assert app.segmented_control[0].value == "Short"
+    assert [turned(app, phone) for phone in (False, True)] == ["Short", "Short"]
+
+
+def test_without_a_choice_the_columns_follow_the_screen(full_season):
+    app = run_page("league_analysis.py", _phone=True)
+    assert [turned(app, phone) for phone in (False, True)] == ["Full", "Short"]
+
+
 def test_the_home_tables_fit_a_phone_with_the_same_figures(full_season, change):  # noqa: F811
     for team, name in ((101, "Borussia Mönchengladbach"), (102, "Bayer Leverkusen")):
         change(

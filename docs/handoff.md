@@ -3,7 +3,7 @@
 Current state of the project for a new session. Rules for this file are in
 [CLAUDE.md](../CLAUDE.md#handoff-file).
 
-**Last updated:** 2026-12-25, release `v1.0` published, UI-A and UI-B approved, UI-C waits for its review
+**Last updated:** 2026-12-25, release `v1.0` published, UI-A, UI-B and UI-C approved
 
 ## Milestones
 
@@ -20,19 +20,18 @@ Current state of the project for a new session. Rules for this file are in
 ## In progress
 
 UI changes, following the approved plan [plans/ui.md](plans/ui.md) (source:
-[feedback_UI.md](feedback_UI.md); the plan wins where they differ). Three parts, each stops for a review.
+[feedback_UI.md](feedback_UI.md); the plan wins where they differ). All three parts are done; nothing else is in progress.
 Explanation: [07_dashboard_ui.md](modules/07_dashboard_ui.md).
 
 | Part | State |
 |---|---|
 | UI-A Foundation: English, menu, pickers, links, names, colours | Done, reviewed at `a850d94`. `make lint test`: 297 tests. All 4,267 views (every league, club, player and match) show the same numbers as `f6dbcef`; the old columns of all nine marts have the same checksums |
 | UI-B The five football pages | Done, reviewed at `b74d0b1`. `make lint test`: 376 tests. At 1440 pixels every table of the five pages shows all its columns for all five leagues. No number changed, only minutes are written as in football (`66'`, `90+5'`). `mart_match_summary` has one new column, `own_goal_times_for`. `assert_scorers_match_score`: scorers and own goals add up to the score in all 1,551 matches |
-| UI-C Technical pages, phone, documents | Done, waits for its review. `make lint test`: 421 tests. The conclusions of xG model come from the registry, the status line of Data quality from `meta.dq_results`. At 390 pixels: points in sight on Leagues, no sideways scroll on Home, three numbers in a row, the same part of the pitch at every width; at 1440 no column is cut. All 4,267 views show the same numbers as `b74d0b1`, and the marts have the same checksums. 57 injected bugs each turned a test red. The README was followed in a fresh clone up to `make pipeline`, without training |
+| UI-C Technical pages, phone, documents | Done, reviewed at `f4dd7ea`. `make lint test`: 429 tests, 8 of them added after the review. The conclusions of xG model come from the registry, the status line of Data quality from `meta.dq_results`. At 390 pixels: points in sight on Leagues, no sideways scroll on Home, three numbers in a row, the same part of the pitch at every width; at 1440 no column is cut. All 4,267 views show the same numbers as `b74d0b1`, and the marts have the same checksums. 57 injected bugs each turned a test red. The README was followed in a fresh clone up to `make pipeline`, without training |
 
 ## Next
 
-1. The review of UI-C.
-2. Clean the git history following [plans/public.md](plans/public.md), once, just before going public.
+1. Clean the git history following [plans/public.md](plans/public.md), once, just before going public.
    Then the owner makes the repository public. Never force-push the current repository.
 
 ## Data on the main database
@@ -86,8 +85,8 @@ because it counts distinct wrong values. Both are in `core.flagged_events`.
   click on the "Min" header sorts it as text (`10'` before `2'`). After changing columns or a layout, compare
   `scrollWidth` with `clientWidth` of `.dvn-scroller` in a browser: no automatic test measures text.
 - At 390 pixels the full league table and the wider tables of the other pages scroll inside their frame; Home and
-  the short league table do not. On a phone the buttons over tables and charts are hidden (search, download,
-  full screen), because they cover the heading above.
+  the short league table do not. At 360 pixels they do, by up to 30 pixels. On a phone the
+  buttons over tables and charts are hidden (search, download, full screen), because they cover the heading above.
 - When a build failed or the marts are old, Data quality says so twice: the message every page has, and its own
   status line.
 - The colours of chosen buttons in `page_style` rely on attributes inside Streamlit's HTML (`data-selected`).

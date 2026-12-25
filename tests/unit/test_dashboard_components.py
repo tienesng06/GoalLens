@@ -9,7 +9,14 @@ import pytest
 from PIL import Image
 
 from components import theme
-from components.common import LOGO, build_problems, xg_label, xg_note_text, xg_source_text
+from components.common import (
+    LOGO,
+    _shown,
+    build_problems,
+    xg_label,
+    xg_note_text,
+    xg_source_text,
+)
 from components.pitch import GOAL, NO_GOAL, shot_map
 
 
@@ -45,6 +52,14 @@ def test_a_build_without_results_claims_nothing_about_tables():
     (problem,) = build_problems(build(("invocation", "dbt build", None, "error", "exit 2")))
     assert "not known which tables changed" in problem and "exit 2" in problem
     assert "replaced" not in problem.lower() and "old table" not in problem
+
+
+def test_an_empty_cell_is_a_dash():
+    """The widths of a phone's columns come from these texts, one for each row."""
+    values = pd.Series([1.5, None, 3.0])
+    assert _shown(values, "{:.1f}") == ["1.5", "–", "3.0"]
+    assert _shown(pd.Series(["Kane", None]), None) == ["Kane", "–"]
+    assert _shown(pd.Series([None, 2.0]), lambda gap: f"▲{gap:.0f}") == ["–", "▲2"]
 
 
 def test_xg_label_names_the_source():

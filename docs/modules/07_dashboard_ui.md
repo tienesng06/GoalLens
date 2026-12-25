@@ -70,6 +70,8 @@ mốc Streamlit xếp một cột). Lần chạy đầu là bản màn hình r�
 | Chỉ dùng CSS | Bảng của Streamlit vẽ trên canvas, CSS không ẩn được cột |
 | Bản riêng cho điện thoại | Hai bản sẽ lệch nhau |
 
+Bảng ở Leagues mở bản Short trên điện thoại, Full trên màn hình rộng. Đó chỉ là mặc định: đã bấm chọn thì xoay máy vẫn giữ lựa chọn đó.
+
 ### Bảng trên điện thoại
 Màn hình 390 px chừa cho bảng 356 px. Streamlit chỉ đo mười dòng để chọn bề rộng cột, nên tên dài ở dòng khác bị cắt.
 `fit_columns` tự tính từ mọi ô: ước lượng bề rộng từng chữ, vừa thì dùng luôn, thiếu một ít thì cho cột dài nhất xuống hai dòng, thiếu
@@ -110,8 +112,12 @@ Trang xG model khi dùng `logreg-7a06c100e7bb`:
 
 Data quality: `Data OK: 221 checks passed, 2 warnings`.
 
-**Chưa vừa ở 390 px:** bảng Full của Leagues và các bảng nhiều cột ở trang khác vẫn cuộn trong khung của mình. Ở 360 px, bảng ngắn của La Liga
-và Ligue 1 dài hơn khung 4–5 px.
+**Chưa vừa ở 390 px:** bảng Full của Leagues và các bảng nhiều cột ở trang khác vẫn cuộn trong khung của mình.
+
+**Chưa vừa ở 360 px**, vì `PHONE` tính cho màn hình 390 px:
+- Bảng ngắn ở Leagues của La Liga và Ligue 1 dài hơn khung 4–5 px.
+- Bảng ở Home cũng kéo ngang: Ligue 1 và Bundesliga tới 30 px, Premier League 19 px, La Liga 13 px. Serie A thì vừa.
+- Dải ba số xếp thành 2 + 1, không còn ba số một hàng.
 
 ## 5. Đọc code theo thứ tự
 

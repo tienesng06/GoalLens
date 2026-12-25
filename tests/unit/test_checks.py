@@ -78,6 +78,8 @@ def test_warnings_are_sentences_with_the_number_of_the_build():
     assert warning_texts(build(*CLEAN)) == []
     shots, matches = warning_texts(build(*CLEAN, SHOTS, MATCHES))
     assert shots.startswith("Some shots are recorded off the pitch.")
+    # As on the maps: pitch.py draws has_valid_location only, the marts count every shot.
+    assert "They are not drawn on the shot maps, but count in goals and xG." in shots
     assert matches.startswith("Fewer matches are loaded than were played, in 2 seasons.")
     (one,) = warning_texts(build(check("warn", MATCHES[2], failures=1)))
     assert "in 1 season." in one
@@ -86,6 +88,13 @@ def test_warnings_are_sentences_with_the_number_of_the_build():
 def test_a_warning_without_words_shows_its_name_and_message():
     row = check("warn", "assert_new", failures=3, message="Got 3 results")
     assert warning_texts(build(row)) == ["`assert_new`: Got 3 results."]
+
+
+def test_a_warning_without_a_number_shows_its_name_and_message():
+    """The database gives NaN for a missing number when another row has one."""
+    rows = build(SHOTS, check("warn", "assert_own_goal_pairs", failures=None, message="Got ?"))
+    assert rows["failures"].isna().tolist() == [False, True]
+    assert warning_texts(rows)[1] == "`assert_own_goal_pairs`: Got ?."
 
 
 def test_every_dbt_test_that_only_warns_has_words():

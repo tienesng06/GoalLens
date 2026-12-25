@@ -50,12 +50,16 @@ show_missing_matches(*keys)
 
 
 def show_season_table() -> None:
+    state = st.session_state
+    # The points must be in sight on a phone. A choice stays when the screen is turned.
+    state["_columns"] = state.get("columns", "Short" if is_phone() else "Full")
     size = st.segmented_control(
         "Columns",
         ["Short", "Full"],
-        default="Short" if is_phone() else "Full",  # the points must be in sight
         required=True,
         label_visibility="collapsed",
+        key="_columns",
+        on_change=lambda: state.update(columns=state["_columns"]),
     )
     short = {
         "rank": "Pos",
