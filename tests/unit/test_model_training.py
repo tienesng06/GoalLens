@@ -219,6 +219,12 @@ def test_bootstrap_draws_matches_not_shots():
     assert (samples == metrics.bootstrap_means(values, matches, seed=1)).all()
 
 
+def test_bootstrap_divides_by_the_shots_of_the_drawn_matches():
+    """Matches of 1, 10 and 50 shots, every value 1: the mean is 1 whichever matches are drawn."""
+    matches = np.repeat([0, 1, 2], [1, 10, 50])
+    assert (metrics.bootstrap_means(np.ones((61, 1)), matches, seed=1) == 1).all()
+
+
 def test_interval_leaves_out_two_and_a_half_percent_on_each_side():
     assert metrics.interval(np.arange(1001)) == [25, 975]
 

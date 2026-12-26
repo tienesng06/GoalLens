@@ -429,6 +429,43 @@ unit_tests:
         2,6,5
         2,5,6
 
+  - name: head_to_head_points_come_before_head_to_head_goal_difference
+    description: >
+      Club 1 beat 2 and 3 by 1-0, club 2 beat 3 by 5-0. Between them club 1 has 6 points and +2, club
+      2 has 3 points and +4. The overall goal difference also favours the clubs below.
+    model: mart_league_table
+    given:
+      - input: ref('dim_competition_season')
+        rows:
+          - {competition_id: 1, season_id: 1, coverage_class: full}
+      - input: ref('expected_season_matches')
+        rows:
+          - {competition_id: 1, season_id: 1, tiebreak: head_to_head}
+      - input: ref('mart_club_season')
+        format: csv
+        rows: |
+          competition_id,season_id,team_id,points,goal_difference,goals_for
+          1,1,1,10,1,20
+          1,1,2,10,5,20
+          1,1,3,10,9,20
+      - input: ref('mart_match_summary')
+        format: csv
+        rows: |
+          competition_id,season_id,team_id,opponent_team_id,points,goals,goals_against
+          1,1,1,2,3,1,0
+          1,1,2,1,0,0,1
+          1,1,1,3,3,1,0
+          1,1,3,1,0,0,1
+          1,1,2,3,3,5,0
+          1,1,3,2,0,0,5
+    expect:
+      format: csv
+      rows: |
+        team_id,rank
+        1,1
+        2,2
+        3,3
+
   - name: league_season_leaves_out_single_club_seasons
     description: >
       The single_club season has home matches only, so its home_advantage would divide by 0.

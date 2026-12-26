@@ -189,6 +189,19 @@ def test_changed_match_replaces_its_events_completely(clean_db, settings, root):
     assert current_file == [(events_path.stat().st_size,)]
 
 
+def test_a_change_in_the_lineups_alone_reloads_the_match_once(clean_db, settings, root):
+    run_load(settings, clean_db)
+    edit_json(root / f"lineups/{M1}.json", lambda teams: teams[0].update(team_name="Renamed"))
+    assert run_load(settings, clean_db)["matches_loaded"] == 1
+    assert run_load(settings, clean_db)["matches_loaded"] == 0
+    same_file = rows(
+        clean_db,
+        "SELECT m.match_id, l.source_file_id = m.lineups_file_id "
+        "FROM raw.matches m JOIN raw.lineups l USING (match_id) ORDER BY 1",
+    )
+    assert same_file == [(M1, True), (M1, True), (M2, True), (M2, True)]
+
+
 def test_a_then_b_then_a_restores_a(clean_db, tmp_path):
     settings_a, settings_b = make_settings(tmp_path), make_settings(tmp_path, sha=SHA_B)
     land(settings_a)

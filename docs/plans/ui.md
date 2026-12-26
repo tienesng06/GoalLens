@@ -135,7 +135,7 @@ def choose(label, key, options, **kw):
 - Không train, không evaluate, không `--reopen-test`, không tính metric nào của mô hình trên La Liga, Serie A, Ligue 1, Bundesliga.
 - Test đổi chữ thì chỉ sửa chữ. Không xóa, không nới điều kiện nào.
 - Logo StatsBomb giữ nguyên file gốc. Không dùng logo hay ảnh của trang khác.
-- Không dời tag `v1.0`. Repo vẫn private. Commit bằng email noreply, không có dòng ghi công AI.
+- Không dời tag `v1.0`. Repo vẫn private trong lúc làm UI. Commit bằng email noreply, không có dòng ghi công AI.
 
 ## 9. Điều kiện đạt của mỗi phần
 1. `make lint`, `make test`, CI xanh.
