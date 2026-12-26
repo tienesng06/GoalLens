@@ -23,6 +23,7 @@ ROOT = Path(__file__).parents[2]
         ("Mesut Özil", "Mesut Ozil"),
         ("Łukasz Bjørn Đoković", "Lukasz Bjorn Dokovic"),
         ("Martin Ødegaard", "Martin Odegaard"),
+        ("Þórður Þórðarson", "Thordur Thordarson"),
         ("Kane", "Kane"),
     ],
 )

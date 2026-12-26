@@ -225,6 +225,13 @@ def test_bootstrap_divides_by_the_shots_of_the_drawn_matches():
     assert (metrics.bootstrap_means(np.ones((61, 1)), matches, seed=1) == 1).all()
 
 
+def test_bootstrap_weighs_a_match_by_its_shots():
+    """Ten matches of 10 shots worth 1 and ten of 90 worth 0: 0.1 per shot, but 0.5 per match."""
+    matches = np.repeat(np.arange(20), [10] * 10 + [90] * 10)
+    values = (matches < 10).astype(float)[:, None]
+    assert metrics.bootstrap_means(values, matches, seed=1).mean() == pytest.approx(0.1, abs=0.05)
+
+
 def test_interval_leaves_out_two_and_a_half_percent_on_each_side():
     assert metrics.interval(np.arange(1001)) == [25, 975]
 

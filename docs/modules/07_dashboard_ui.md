@@ -87,6 +87,10 @@ trống. Vòng tròn giữa sân chỉ vẽ nửa trên, tính bằng góc cắt
 `st.session_state` giữ lựa chọn khi đổi trang; địa chỉ giữ nó khi tải lại hoặc gửi link. Cả hai dùng id: có sáu tên thường gọi trùng
 nhau trong cùng một giải. Id lạ thì hiện mục đầu danh sách nhưng không bị ghi đè, nên quay lại giải cũ vẫn thấy đội cũ.
 
+### Phút phản lưới dưới tỉ số
+`mart_match_summary` có cột `own_goal_times_for` để trang Matches hiện phút phản lưới, và dbt test `assert_scorers_match_score` kiểm số
+người ghi bàn cộng phản lưới bằng tỉ số ở mọi trận.
+
 ## 4. Số đo
 
 Đo ngày 2026-12-25 trên dữ liệu thật của năm giải, bằng Chrome.
