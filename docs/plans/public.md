@@ -1,6 +1,6 @@
 # Kế hoạch public repository
 
-Owner chốt ngày 2026-12-24. **Đã làm sạch lịch sử ngày 2026-12-26.** Phần còn lại ở cuối file.
+Owner chốt ngày 2026-12-24. **Đã xong: repo public ngày 2026-12-26**, sau khi reviewer duyệt ở `a8f4e08`.
 
 - Làm một lần, sau khi xong UI, ngay trước khi public.
 - Không force-push, không sửa lịch sử repo cũ. Repo cũ đổi tên thành `goallens-private` và luôn private.
@@ -26,10 +26,8 @@ Owner chốt ngày 2026-12-24. **Đã làm sạch lịch sử ngày 2026-12-26.*
    Commit nguồn của `feedback_UI.md` nằm ở nhánh không chuyển sang, nên thay bằng bản cherry-pick của nó, `8af819c`.
 5. **Bảo mật:** `gitleaks` trên cả lịch sử mới ra 0 secret; cài một token giả vào repo khác thì nó báo. Đọc lại toàn bộ code
    ứng dụng, không thấy lỗ hổng khai thác được. `make lint` đạt, `make test` đạt 429 test.
-
-## Còn lại
-
-1. Push đúng `main` và tag `v1.0` lên repo mới khi repo còn private.
-2. Tạo lại release `v1.0` với đúng file `dbt_docs.html` cũ, so sha256 (`dd05ee5e…ab92e`).
-3. CI xanh. Clone mới từ GitHub và quét lại như bước 3.
-4. Reviewer quét repo mới. Đạt thì owner tự chuyển public.
+6. **Push** đúng `main` và tag `v1.0` lên repo mới khi repo còn private.
+7. **Tạo lại release `v1.0`** với đúng file `dbt_docs.html` cũ, sha256 khớp (`dd05ee5e…ab92e`).
+8. **CI xanh** ở `a8f4e08`. Clone mới từ GitHub có 86 commit (85 commit cũ và commit sửa tài liệu ở bước 4), quét lại:
+   0 email cá nhân, 0 link phiên Claude, một người ghi duy nhất.
+9. **Reviewer duyệt** repo mới ở `a8f4e08`. Owner chuyển repo sang public ngày 2026-12-26; `goallens-private` vẫn private.
