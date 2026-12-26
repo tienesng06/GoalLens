@@ -430,29 +430,35 @@ unit_tests:
         2,5,6
 
   - name: small_sample_ends_at_exactly_450_minutes
-    description: 27,000 seconds are 450 minutes, the value of player_min_minutes.
+    description: >
+      27,000 seconds are 450 minutes, the value of player_min_minutes. Each team counts alone: player 2
+      has more than that over two teams, but a small sample in both.
     model: mart_player_season
     given:
       - input: ref('fact_player_appearances')
         rows:
           - {match_id: 1, team_id: 10, player_id: 1, is_starter: true, appeared: true, seconds_played: 27000}
           - {match_id: 1, team_id: 10, player_id: 2, is_starter: true, appeared: true, seconds_played: 26999}
+          - {match_id: 2, team_id: 20, player_id: 2, is_starter: true, appeared: true, seconds_played: 20000}
       - input: ref('dim_match')
         rows:
           - {match_id: 1, competition_id: 1, season_id: 1}
+          - {match_id: 2, competition_id: 1, season_id: 1}
       - input: ref('mart_match_shots')
         rows: []
       - input: ref('dim_team')
         rows:
           - {team_id: 10, team_name: Home}
+          - {team_id: 20, team_name: Away}
       - input: ref('dim_player')
         rows:
           - {player_id: 1, player_name: Enough}
           - {player_id: 2, player_name: One second short}
     expect:
       rows:
-        - {player_id: 1, small_sample: false}
-        - {player_id: 2, small_sample: true}
+        - {team_id: 10, player_id: 1, small_sample: false}
+        - {team_id: 10, player_id: 2, small_sample: true}
+        - {team_id: 20, player_id: 2, small_sample: true}
 
   - name: head_to_head_points_come_before_head_to_head_goal_difference
     description: >
